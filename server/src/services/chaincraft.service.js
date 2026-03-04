@@ -73,8 +73,8 @@ export class ChainCraftService {
   }
 
   // ─── Anchoring ─────────────────────────────────────────────────────────────
-  async anchorTimestamp(hash, metadata) {
-    return this.#call('post', '/oracle/timestamp', { hash, metadata });
+  async anchorTimestamp(hash, senderAddress, metadata) {
+    return this.#call('post', '/oracle/timestamp', { document_hash: hash, sender_address: senderAddress, metadata });
   }
 
   async getTransaction(txHash) {
@@ -86,8 +86,8 @@ export class ChainCraftService {
   }
 
   // ─── IPFS Storage ──────────────────────────────────────────────────────────
-  async uploadJSON(data) {
-    return this.#call('post', '/storage/upload/json', data);
+  async uploadJSON(jsonData) {
+    return this.#call('post', '/storage/upload/json', { data: jsonData });
   }
 
   async uploadFile(fileBuffer) {

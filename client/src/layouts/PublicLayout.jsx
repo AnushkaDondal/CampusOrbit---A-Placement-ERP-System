@@ -7,7 +7,11 @@ export function PublicLayout() {
         <Link to="/" className="text-xl font-bold text-indigo-600 tracking-tight">
           PlaceChain
         </Link>
-        <span className="text-sm text-gray-500">Public Verification Portal</span>
+        <div className="flex items-center gap-4">
+          <Link to="/verify/record" className="text-sm text-gray-600 hover:text-indigo-600 transition-colors">Verify Record</Link>
+          <Link to="/verify/credential" className="text-sm text-gray-600 hover:text-indigo-600 transition-colors">Verify Credential</Link>
+          <Link to="/login" className="text-sm text-indigo-600 font-medium hover:text-indigo-700 transition-colors">Sign In</Link>
+        </div>
       </header>
       <main className="max-w-2xl mx-auto p-6">
         <Outlet />

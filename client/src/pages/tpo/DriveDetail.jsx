@@ -15,9 +15,14 @@ import { clsx } from 'clsx';
 const TABS = ['Overview', 'Applications', 'Rounds', 'Integrity', 'Audit'];
 
 const appColumns = (onShortlist, onOpenSelect, onReject) => [
-  { header: 'Name', accessorFn: r => r.studentId?.name },
-  { header: 'Branch', accessorFn: r => r.studentId?.profile?.branch || '—' },
-  { header: 'CGPA', accessorFn: r => r.studentId?.profile?.cgpa || '—' },
+  { id: 'name', header: 'Name', accessorFn: r => r.studentId?.name },
+  { id: 'branch', header: 'Branch', accessorFn: r => r.studentId?.profile?.branch || '—' },
+  { id: 'cgpa', header: 'CGPA', accessorFn: r => {
+    const yw = r.studentId?.profile?.yearWiseCgpa;
+    if (!yw) return '—';
+    const vals = Object.values(yw).filter(v => v > 0);
+    return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : '—';
+  }},
   { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <StatusBadge status={getValue()} /> },
   {
     header: 'Actions', cell: ({ row }) => (

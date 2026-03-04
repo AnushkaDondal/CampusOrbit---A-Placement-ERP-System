@@ -3,7 +3,7 @@ import { useApplicationStore } from '../../stores/applicationStore';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Link } from 'react-router-dom';
 
-const COLUMNS = ['applied', 'shortlisted', 'in-round', 'selected', 'rejected'];
+const COLUMNS = ['applied', 'eligible', 'ineligible', 'shortlisted', 'in-round', 'selected', 'rejected', 'on-hold'];
 
 export default function MyApplications() {
   const { myApps, fetchMyApps } = useApplicationStore();

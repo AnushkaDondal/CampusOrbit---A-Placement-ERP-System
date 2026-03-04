@@ -8,16 +8,16 @@ import { canonicalize } from '../utils/canonicalize.js';
 
 const appFields = (a) => ({
   _id: a._id?.toString(),
-  studentId: a.studentId?.toString(),
-  driveId: a.driveId?.toString(),
+  studentId: (a.studentId?._id || a.studentId)?.toString(),
+  driveId: (a.driveId?._id || a.driveId)?.toString(),
   status: a.status,
   eligibilitySnapshot: a.eligibilitySnapshot,
-  offer: a.offer,
+  offer: a.offer && Object.keys(a.offer).length > 0 ? a.offer : undefined,
 });
 
 export async function apply(req, res) {
   try {
-    const { driveId } = req.body;
+    const { driveId, additionalNotes } = req.body;
     const drive = await Drive.findById(driveId);
     if (!drive) return error(res, 'Drive not found', 404);
     if (drive.status !== 'open') return error(res, 'Drive is not open for applications', 400);
@@ -29,7 +29,9 @@ export async function apply(req, res) {
     if (existing) return error(res, 'Already applied to this drive', 409);
 
     const student = await User.findById(req.user._id).lean();
-    const { cgpa, backlogs, branch } = student.profile || {};
+    const { backlogs, branch, yearWiseCgpa } = student.profile || {};
+    const cgpaValues = Object.values(yearWiseCgpa || {}).filter(v => v > 0);
+    const cgpa = cgpaValues.length ? +(cgpaValues.reduce((a, b) => a + b, 0) / cgpaValues.length).toFixed(2) : 0;
 
     const { cc } = req.app.locals.services;
     const snapshotData = canonicalize({ cgpa, backlogs, branch, studentId: req.user._id.toString(), driveId });
@@ -49,6 +51,7 @@ export async function apply(req, res) {
       collegeId: req.user.collegeId,
       status: isEligible ? 'eligible' : 'ineligible',
       eligibilitySnapshot: { cgpa, backlogs, branch, snapshotHash },
+      additionalNotes,
     });
 
     // Trigger integrity hash
@@ -104,7 +107,7 @@ export async function updateStatus(req, res) {
     const { integrity } = req.app.locals.services;
     const college = await College.findById(req.user.collegeId).lean();
     try {
-      const chainEntry = await integrity.hashAndChain(appFields(app), app.integrityHash, college.tpoWalletAddress);
+      const chainEntry = await integrity.hashAndChain(appFields(app), app.integrityHash, college?.tpoWalletAddress || req.user.walletAddress);
       await Application.findByIdAndUpdate(app._id, { integrityHash: chainEntry.hash, $push: { integrityChain: chainEntry } });
     } catch {}
 
@@ -125,10 +128,11 @@ export async function updateRound(req, res) {
 
     const { cc } = req.app.locals.services;
     const college = await College.findById(req.user.collegeId).lean();
+    const signerAddress = college?.tpoWalletAddress || req.user.walletAddress;
 
     const roundData = canonicalize({ roundIndex, status, remarks, applicationId: req.params.id });
     const { hash } = await cc.hashData(roundData);
-    const { signature } = await cc.signWithWallet(college.tpoWalletAddress, roundData);
+    const { signature } = await cc.signWithWallet(signerAddress, roundData);
 
     const app = await Application.findByIdAndUpdate(
       req.params.id,
@@ -154,7 +158,7 @@ export async function shortlist(req, res) {
     const { integrity } = req.app.locals.services;
     const college = await College.findById(req.user.collegeId).lean();
     try {
-      const chainEntry = await integrity.hashAndChain(appFields(app), app.integrityHash, college.tpoWalletAddress);
+      const chainEntry = await integrity.hashAndChain(appFields(app), app.integrityHash, college?.tpoWalletAddress || req.user.walletAddress);
       await Application.findByIdAndUpdate(app._id, { integrityHash: chainEntry.hash, $push: { integrityChain: chainEntry } });
     } catch {}
 
@@ -181,7 +185,7 @@ export async function select(req, res) {
 
     // Hash + sign the selection
     try {
-      const chainEntry = await integrity.hashAndChain(appFields(app), app.integrityHash, college.tpoWalletAddress);
+      const chainEntry = await integrity.hashAndChain(appFields(app), app.integrityHash, college?.tpoWalletAddress || req.user.walletAddress);
       await Application.findByIdAndUpdate(app._id, { integrityHash: chainEntry.hash, $push: { integrityChain: chainEntry } });
     } catch {}
 
@@ -189,10 +193,10 @@ export async function select(req, res) {
     let tokenId = null;
     if (college.nftCollectionId && app.studentId?.walletAddress) {
       try {
-        const drive = await Drive.findById(app.driveId).lean();
+        const drive = await Drive.findById(app.driveId).populate('companyId', 'name').lean();
         const metadata = {
           studentName: app.studentId.name,
-          company: drive?.company?.name,
+          company: drive?.companyId?.name || drive?.company?.name || 'Unknown',
           role,
           package: pkg,
           date: new Date().toISOString(),
@@ -223,7 +227,7 @@ export async function reject(req, res) {
     const { integrity } = req.app.locals.services;
     const college = await College.findById(req.user.collegeId).lean();
     try {
-      const chainEntry = await integrity.hashAndChain(appFields(app), app.integrityHash, college.tpoWalletAddress);
+      const chainEntry = await integrity.hashAndChain(appFields(app), app.integrityHash, college?.tpoWalletAddress || req.user.walletAddress);
       await Application.findByIdAndUpdate(app._id, { integrityHash: chainEntry.hash, $push: { integrityChain: chainEntry } });
     } catch {}
 

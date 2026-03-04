@@ -1,23 +1,34 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDriveStore } from '../../stores/driveStore';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { NeonButton } from '../../components/ui/NeonButton';
+import api from '../../services/api';
 import toast from 'react-hot-toast';
 
 const STEPS = ['Company', 'Eligibility', 'Timeline', 'Review'];
 
 export default function CreateDrive() {
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState({ company: {}, eligibility: { minCgpa: 6, maxBacklogs: 2, allowedBranches: [] }, timeline: {}, roles: [] });
+  const [form, setForm] = useState({ companyId: '', skillsRequired: '', description: '', eligibility: { minCgpa: 6, maxBacklogs: 2, allowedBranches: [] }, timeline: {}, roles: [] });
+  const [companies, setCompanies] = useState([]);
   const { createDrive } = useDriveStore();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    api.get('/drives/companies').then(r => setCompanies(r.data.data.companies || []));
+  }, []);
+
   const update = (section, key, value) => setForm(p => ({ ...p, [section]: { ...p[section], [key]: value } }));
+  const handleChange = (e) => setForm(p => ({ ...p, [e.target.name]: e.target.value }));
 
   const submit = async () => {
     try {
-      const drive = await createDrive(form);
+      const payload = {
+        ...form,
+        skillsRequired: form.skillsRequired?.split(',').map(s => s.trim()).filter(Boolean),
+      };
+      const drive = await createDrive(payload);
       toast.success('Drive created!');
       navigate(drive?._id ? `/tpo/drives/${drive._id}` : '/tpo/drives');
     } catch {}
@@ -39,13 +50,24 @@ export default function CreateDrive() {
         {step === 0 && (
           <>
             <div><label className="text-sm text-gray-400">Drive Title</label>
-              <input value={form.title || ''} onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
+              <input name="title" value={form.title || ''} onChange={handleChange}
                 className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-2.5 mt-1 text-sm" /></div>
-            <div><label className="text-sm text-gray-400">Company Name</label>
-              <input value={form.company.name || ''} onChange={e => update('company', 'name', e.target.value)}
+            <div><label className="text-sm text-gray-400">Company</label>
+              <select name="companyId" value={form.companyId} onChange={handleChange}
+                className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-2.5 mt-1 text-sm">
+                <option value="">Select Company</option>
+                {companies.map(c => (
+                  <option key={c._id} value={c._id}>
+                    {c.companyProfile?.companyName || c.name}
+                  </option>
+                ))}
+              </select></div>
+            <div><label className="text-sm text-gray-400">Skills Required</label>
+              <input name="skillsRequired" value={form.skillsRequired} onChange={handleChange}
+                placeholder="React, Node.js, MongoDB (comma-separated)"
                 className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-2.5 mt-1 text-sm" /></div>
-            <div><label className="text-sm text-gray-400">Company Website</label>
-              <input value={form.company.website || ''} onChange={e => update('company', 'website', e.target.value)}
+            <div><label className="text-sm text-gray-400">Job Description</label>
+              <textarea name="description" value={form.description} onChange={handleChange} rows="3"
                 className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-2.5 mt-1 text-sm" /></div>
           </>
         )}
@@ -75,7 +97,9 @@ export default function CreateDrive() {
         {step === 3 && (
           <div className="space-y-2 text-sm">
             <div><span className="text-gray-400">Title:</span> {form.title}</div>
-            <div><span className="text-gray-400">Company:</span> {form.company.name}</div>
+            <div><span className="text-gray-400">Company:</span> {companies.find(c => c._id === form.companyId)?.companyProfile?.companyName || companies.find(c => c._id === form.companyId)?.name || '—'}</div>
+            <div><span className="text-gray-400">Skills:</span> {form.skillsRequired || '—'}</div>
+            <div><span className="text-gray-400">Description:</span> {form.description || '—'}</div>
             <div><span className="text-gray-400">Min CGPA:</span> {form.eligibility.minCgpa}</div>
             <div><span className="text-gray-400">Max Backlogs:</span> {form.eligibility.maxBacklogs}</div>
           </div>

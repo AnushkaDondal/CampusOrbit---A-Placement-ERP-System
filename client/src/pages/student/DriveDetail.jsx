@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useDriveStore } from '../../stores/driveStore';
 import { useApplicationStore } from '../../stores/applicationStore';
@@ -12,14 +12,24 @@ export default function DriveDetail() {
   const { id } = useParams();
   const { currentDrive, fetchDrive } = useDriveStore();
   const { apply } = useApplicationStore();
+  const [additionalNotes, setAdditionalNotes] = useState('');
+  const [isApplying, setIsApplying] = useState(false);
 
   useEffect(() => { fetchDrive(id); }, [id]);
 
   if (!currentDrive) return <div className="text-gray-400">Loading...</div>;
 
+  const companyName = currentDrive.companyId?.companyProfile?.companyName || currentDrive.companyId?.name || currentDrive.company?.name;
+
   const handleApply = async () => {
-    try { await apply(id); toast.success('Applied successfully!'); }
-    catch {}
+    setIsApplying(true);
+    try {
+      await apply(id, additionalNotes);
+      toast.success('Applied successfully!');
+      setAdditionalNotes('');
+    } catch {} finally {
+      setIsApplying(false);
+    }
   };
 
   return (
@@ -27,7 +37,7 @@ export default function DriveDetail() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{currentDrive.title}</h1>
-          <p className="text-gray-400">{currentDrive.company?.name}</p>
+          <p className="text-gray-400">{companyName}</p>
         </div>
         <StatusBadge status={currentDrive.status} />
       </div>
@@ -56,6 +66,17 @@ export default function DriveDetail() {
         </GlassCard>
       </div>
 
+      {currentDrive.skillsRequired?.length > 0 && (
+        <GlassCard className="p-6">
+          <h2 className="font-semibold mb-3">Required Skills</h2>
+          <div className="flex flex-wrap gap-2">
+            {currentDrive.skillsRequired.map((skill, i) => (
+              <span key={i} className="bg-indigo-50 text-indigo-700 text-xs font-medium px-3 py-1 rounded-full">{skill}</span>
+            ))}
+          </div>
+        </GlassCard>
+      )}
+
       {currentDrive.roles?.map((role, i) => (
         <GlassCard key={role.title || i} className="p-6">
           <h3 className="font-medium">{role.title}</h3>
@@ -65,7 +86,22 @@ export default function DriveDetail() {
       ))}
 
       {currentDrive.status === 'open' && (
-        <NeonButton onClick={handleApply} className="w-full">Apply to this Drive</NeonButton>
+        <GlassCard className="p-6 space-y-4">
+          <h2 className="font-semibold">Apply to this Drive</h2>
+          <div>
+            <label className="text-xs text-gray-400">Additional Notes (optional)</label>
+            <textarea
+              rows={3}
+              value={additionalNotes}
+              onChange={e => setAdditionalNotes(e.target.value)}
+              placeholder="Add any relevant information for your application..."
+              className="w-full bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1 resize-none"
+            />
+          </div>
+          <NeonButton onClick={handleApply} disabled={isApplying} className="w-full">
+            {isApplying ? 'Applying...' : 'Submit Application'}
+          </NeonButton>
+        </GlassCard>
       )}
     </div>
   );

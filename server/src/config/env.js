@@ -13,6 +13,7 @@ const envSchema = z.object({
   CHAINCRAFT_BASE_URL: z.string().url(),
   CHAINCRAFT_API_KEY: z.string().min(1),
   ENCRYPTION_KEY: z.string().min(32),
+  GEMINI_API_KEY: z.string().min(1).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

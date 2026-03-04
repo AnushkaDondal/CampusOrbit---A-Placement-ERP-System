@@ -25,10 +25,10 @@ export default function SelectionPanel() {
   const selected = allApps.filter(a => a.status === 'selected');
 
   const columns = [
-    { header: 'Name', accessorFn: r => r.studentId?.name },
-    { header: 'Branch', accessorFn: r => r.studentId?.profile?.branch || '—' },
+    { id: 'name', header: 'Name', accessorFn: r => r.studentId?.name },
+    { id: 'branch', header: 'Branch', accessorFn: r => r.studentId?.profile?.branch || '—' },
     { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <StatusBadge status={getValue()} /> },
-    { header: 'NFT Token', accessorFn: r => r.offer?.nftTokenId ? `#${r.offer.nftTokenId}` : 'Not minted' },
+    { id: 'nftToken', header: 'NFT Token', accessorFn: r => r.offer?.nftTokenId ? `#${r.offer.nftTokenId}` : 'Not minted' },
   ];
 
   return (

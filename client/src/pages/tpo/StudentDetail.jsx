@@ -23,7 +23,7 @@ export default function StudentDetail() {
         <GlassCard className="p-6">
           <h2 className="text-lg font-semibold mb-4">{student.name}</h2>
           <div className="grid grid-cols-2 gap-4 text-sm">
-            {[['Email', student.email], ['Branch', student.profile?.branch], ['Year', student.profile?.year], ['CGPA', student.profile?.cgpa], ['Backlogs', student.profile?.backlogs], ['Roll No', student.profile?.rollNumber]].map(([k, v]) => (
+            {[['Email', student.email], ['Branch', student.profile?.branch], ['Year', student.profile?.year], ['CGPA', (() => { const yw = student.profile?.yearWiseCgpa; if (!yw) return '—'; const vals = Object.values(yw).filter(v => v > 0); return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : '—'; })()], ['Backlogs', student.profile?.backlogs], ['Roll No', student.profile?.rollNumber]].map(([k, v]) => (
               <div key={k}><span className="text-gray-400">{k}</span><div className="font-medium">{v || '—'}</div></div>
             ))}
           </div>

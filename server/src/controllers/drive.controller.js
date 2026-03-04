@@ -26,6 +26,7 @@ export async function list(req, res) {
     if (status) filter.status = status;
     const total = await Drive.countDocuments(filter);
     const drives = await Drive.find(filter)
+      .populate('companyId', 'name companyProfile')
       .select('-integrityChain')
       .skip((page - 1) * limit)
       .limit(Number(limit))
@@ -39,7 +40,9 @@ export async function list(req, res) {
 
 export async function getById(req, res) {
   try {
-    const drive = await Drive.findById(req.params.id).lean();
+    const drive = await Drive.findById(req.params.id)
+      .populate('companyId', 'name companyProfile')
+      .lean();
     if (!drive) return error(res, 'Drive not found', 404);
     return success(res, drive);
   } catch (err) {
@@ -51,7 +54,7 @@ export const create = [
   withIntegrity('drive', driveFields, Drive),
   async (req, res) => {
     try {
-      const allowed = ['title', 'company', 'roles', 'description', 'eligibility', 'rounds', 'timeline'];
+      const allowed = ['title', 'companyId', 'roles', 'description', 'eligibility', 'rounds', 'timeline'];
       const body = {};
       allowed.forEach(k => { if (req.body[k] !== undefined) body[k] = req.body[k]; });
       const drive = await Drive.create({
@@ -71,7 +74,7 @@ export const update = [
   withIntegrity('drive', driveFields, Drive),
   async (req, res) => {
     try {
-      const allowed = ['title', 'company', 'roles', 'description', 'eligibility', 'rounds', 'timeline'];
+      const allowed = ['title', 'companyId', 'roles', 'description', 'eligibility', 'rounds', 'timeline'];
       const updates = {};
       allowed.forEach(k => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
       const drive = await Drive.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true }).lean();
@@ -109,15 +112,17 @@ export async function close(req, res) {
     }).lean();
 
     const { integrity } = req.app.locals.services;
+    const college = await College.findById(req.user.collegeId).lean();
+    const senderAddress = college?.tpoWalletAddress || req.user.walletAddress;
 
     let anchorResult = null;
     try {
-      anchorResult = await integrity.anchorDrive(drive, applications, auditEntries);
+      anchorResult = await integrity.anchorDrive(drive, applications, auditEntries, senderAddress);
 
       const anchor = await IntegrityAnchor.create({
         collegeId: drive.collegeId,
         driveId: drive._id,
-        recordHashes: [drive.integrityHash, ...applications.map(a => a.integrityHash).filter(Boolean)],
+        recordHashes: [drive.integrityHash, ...applications.map(a => a.integrityHash)].filter(Boolean),
         merkleRoot: anchorResult.merkleRoot,
         merkleTreeCID: anchorResult.treeCID,
         anchorTx: anchorResult.anchorTx,
@@ -145,17 +150,31 @@ export async function close(req, res) {
 
 export async function eligibleStudents(req, res) {
   try {
-    const drive = await Drive.findById(req.params.id).lean();
+    const drive = await Drive.findById(req.params.id)
+      .populate('companyId', 'name companyProfile')
+      .lean();
     if (!drive) return error(res, 'Drive not found', 404);
 
-    const { minCgpa = 0, maxBacklogs = 99, allowedBranches = [], allowedYears = [] } = drive.eligibility;
+    const { minCgpa = 0, maxBacklogs = 99, allowedBranches = [], allowedYears = [] } = drive.eligibility || {};
     const filter = { role: 'student', collegeId: drive.collegeId };
-    if (minCgpa) filter['profile.cgpa'] = { $gte: minCgpa };
+    // minCgpa is applied as post-fetch filter since schema uses yearWiseCgpa sub-fields
     if (maxBacklogs < 99) filter['profile.backlogs'] = { $lte: maxBacklogs };
     if (allowedBranches.length) filter['profile.branch'] = { $in: allowedBranches };
     if (allowedYears.length) filter['profile.year'] = { $in: allowedYears };
 
-    const students = await User.find(filter).select('-passwordHash -integrityChain').lean();
+    let students = await User.find(filter).select('-passwordHash -integrityChain').lean();
+
+    if (minCgpa) {
+      const threshold = Number(minCgpa);
+      students = students.filter(s => {
+        const ywc = s.profile?.yearWiseCgpa;
+        if (!ywc) return false;
+        const vals = [ywc.firstYear, ywc.secondYear, ywc.thirdYear, ywc.finalFirstSem].filter(v => v != null && v > 0);
+        const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+        return avg >= threshold;
+      });
+    }
+
     return success(res, students);
   } catch (err) {
     return error(res, err.message);
@@ -166,6 +185,7 @@ export async function applications(req, res) {
   try {
     const apps = await Application.find({ driveId: req.params.id })
       .populate('studentId', 'name email profile walletAddress')
+      .populate({ path: 'driveId', populate: { path: 'companyId', select: 'name companyProfile' } })
       .lean();
     return success(res, apps);
   } catch (err) {

@@ -2,6 +2,7 @@ import { Drive } from '../models/Drive.js';
 import { Application } from '../models/Application.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { IntegrityAnchor } from '../models/IntegrityAnchor.js';
+import { College } from '../models/College.js';
 import { success, error, paginated } from '../utils/response.js';
 
 export async function anchorDrive(req, res) {
@@ -10,16 +11,20 @@ export async function anchorDrive(req, res) {
     if (!drive) return error(res, 'Drive not found', 404);
     if (drive.collegeId.toString() !== req.user.collegeId.toString()) return error(res, 'Forbidden', 403);
 
+    const college = await College.findById(req.user.collegeId).lean();
+    const senderAddress = college?.tpoWalletAddress || req.user.walletAddress;
+    if (!senderAddress) return error(res, 'No wallet address found for anchoring', 400);
+
     const applications = await Application.find({ driveId: drive._id }).lean();
     const auditEntries = await AuditLog.find({ entityId: drive._id }).lean();
 
     const { integrity } = req.app.locals.services;
-    const anchorResult = await integrity.anchorDrive(drive, applications, auditEntries);
+    const anchorResult = await integrity.anchorDrive(drive, applications, auditEntries, senderAddress);
 
     const anchor = await IntegrityAnchor.create({
       collegeId: drive.collegeId,
       driveId: drive._id,
-      recordHashes: [drive.integrityHash, ...applications.map(a => a.integrityHash).filter(Boolean)],
+      recordHashes: [drive.integrityHash, ...applications.map(a => a.integrityHash)].filter(Boolean),
       merkleRoot: anchorResult.merkleRoot,
       merkleTreeCID: anchorResult.treeCID,
       anchorTx: anchorResult.anchorTx,

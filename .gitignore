@@ -293,3 +293,5 @@ webpack-stats.json
 _archive/
 .claude/
 docs/
+test/
+.playwright-mcp/

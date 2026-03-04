@@ -8,7 +8,12 @@ const columns = [
   { header: 'Email', accessorKey: 'email' },
   { header: 'Branch', accessorFn: r => r.profile?.branch || '—' },
   { header: 'Year', accessorFn: r => r.profile?.year || '—' },
-  { header: 'CGPA', accessorFn: r => r.profile?.cgpa || '—' },
+  { header: 'CGPA', accessorFn: r => {
+    const yw = r.profile?.yearWiseCgpa;
+    if (!yw) return '—';
+    const vals = Object.values(yw).filter(v => v > 0);
+    return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : '—';
+  }},
   { header: 'Backlogs', accessorFn: r => r.profile?.backlogs ?? '—' },
 ];
 

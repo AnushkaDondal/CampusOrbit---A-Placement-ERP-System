@@ -16,8 +16,8 @@ export const useApplicationStore = create((set) => ({
     }
   },
 
-  apply: async (driveId) => {
-    const { data } = await api.post('/applications', { driveId });
+  apply: async (driveId, additionalNotes = '') => {
+    const { data } = await api.post('/applications', { driveId, additionalNotes });
     return data.data;
   },
 

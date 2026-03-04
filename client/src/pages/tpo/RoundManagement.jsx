@@ -6,7 +6,7 @@ import { NeonButton } from '../../components/ui/NeonButton';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 
-const ROUND_STATUSES = ['pending', 'passed', 'failed', 'absent'];
+const ROUND_STATUSES = ['pending', 'cleared', 'eliminated'];
 
 export default function RoundManagement() {
   const { id: driveId } = useParams();
@@ -20,7 +20,7 @@ export default function RoundManagement() {
 
   const updateRound = async (appId, status) => {
     try {
-      await api.put(`/applications/${appId}/round`, { roundNumber: roundNum, status });
+      await api.put(`/applications/${appId}/round`, { roundIndex: roundNum, status });
       toast.success('Round status updated');
       setRoundStatuses(prev => ({ ...prev, [appId]: status }));
     } catch {}
@@ -46,7 +46,7 @@ export default function RoundManagement() {
           <GlassCard key={app._id} className="p-4 flex items-center justify-between">
             <div>
               <div className="font-medium text-sm">{app.studentId?.name}</div>
-              <div className="text-xs text-gray-400">{app.studentId?.profile?.branch} · CGPA {app.studentId?.profile?.cgpa}</div>
+              <div className="text-xs text-gray-400">{app.studentId?.profile?.branch} · CGPA {(() => { const yw = app.studentId?.profile?.yearWiseCgpa; if (!yw) return '—'; const vals = Object.values(yw).filter(v => v > 0); return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : '—'; })()}</div>
             </div>
             <div className="flex gap-2">
               {ROUND_STATUSES.map(s => (

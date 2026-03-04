@@ -7,9 +7,8 @@ export function useAuth() {
 
   const loginAndRedirect = async (email, password) => {
     const user = await store.login(email, password);
-    if (user.role === 'student') navigate('/student/dashboard');
-    else if (user.role === 'tpo') navigate('/tpo/dashboard');
-    else navigate('/admin/settings');
+    const dashboards = { student: '/student/dashboard', tpo: '/tpo/dashboard', company: '/company/dashboard', admin: '/admin/settings' };
+    navigate(dashboards[user.role] || '/login');
   };
 
   return { ...store, loginAndRedirect };

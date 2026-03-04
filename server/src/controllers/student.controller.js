@@ -11,6 +11,13 @@ const profileFields = (u) => ({
   profile: u.profile,
 });
 
+// Compute average CGPA from yearWiseCgpa sub-fields
+function avgCgpa(ywc) {
+  if (!ywc) return 0;
+  const vals = [ywc.firstYear, ywc.secondYear, ywc.thirdYear, ywc.finalFirstSem].filter(v => v != null && v > 0);
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+}
+
 export async function list(req, res) {
   try {
     const { search, branch, year, minCgpa, page = 1, limit = 20 } = req.query;
@@ -22,7 +29,22 @@ export async function list(req, res) {
     ];
     if (branch) filter['profile.branch'] = branch;
     if (year) filter['profile.year'] = Number(year);
-    if (minCgpa) filter['profile.cgpa'] = { $gte: Number(minCgpa) };
+    // NOTE: minCgpa is applied as a post-fetch filter below since
+    // the schema stores yearWiseCgpa sub-fields, not a single cgpa value.
+
+    if (minCgpa) {
+      // Fetch all matching students (without pagination) to filter by computed avg CGPA
+      const allStudents = await User.find(filter)
+        .select('-passwordHash -integrityChain')
+        .lean();
+
+      const threshold = Number(minCgpa);
+      const filtered = allStudents.filter(s => avgCgpa(s.profile?.yearWiseCgpa) >= threshold);
+      const total = filtered.length;
+      const start = (Number(page) - 1) * Number(limit);
+      const paged = filtered.slice(start, start + Number(limit));
+      return paginated(res, paged, total, Number(page), Number(limit));
+    }
 
     const total = await User.countDocuments(filter);
     const students = await User.find(filter)
@@ -54,9 +76,31 @@ export const updateProfile = [
   withIntegrity('user', profileFields, User),
   async (req, res) => {
     try {
-      const allowed = ['name', 'profile'];
       const updates = {};
-      allowed.forEach(k => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
+
+      // Top-level fields
+      if (req.body.name !== undefined) updates.name = req.body.name;
+
+      // Merge profile sub-fields with dot notation so existing fields aren't wiped out
+      if (req.body.profile && typeof req.body.profile === 'object') {
+        const allowedProfileKeys = [
+          'prnNumber', 'branch', 'year', 'yearWiseCgpa', 'backlogs',
+          'phone', 'skills', 'achievements', 'collegeName', 'collegeAddress',
+          'linkedIn', 'github',
+        ];
+        for (const key of allowedProfileKeys) {
+          if (req.body.profile[key] !== undefined) {
+            if (key === 'yearWiseCgpa' && typeof req.body.profile[key] === 'object') {
+              // Merge yearWiseCgpa sub-fields individually
+              for (const [sub, val] of Object.entries(req.body.profile[key])) {
+                updates[`profile.yearWiseCgpa.${sub}`] = val;
+              }
+            } else {
+              updates[`profile.${key}`] = req.body.profile[key];
+            }
+          }
+        }
+      }
 
       const user = await User.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true })
         .select('-passwordHash -integrityChain').lean();

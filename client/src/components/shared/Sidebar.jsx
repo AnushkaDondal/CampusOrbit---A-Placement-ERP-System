@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
-import { LayoutDashboard, Users, Briefcase, FileText, Shield, ChartBar, MessageSquare, Award, Settings, LogOut } from 'lucide-react';
+import { LayoutDashboard, Users, Briefcase, FileText, Shield, ChartBar, MessageSquare, Award, Settings, LogOut, Brain } from 'lucide-react';
 import { clsx } from 'clsx';
 
 const NAV = {
@@ -21,6 +21,12 @@ const NAV = {
     { to: '/tpo/analytics', icon: ChartBar, label: 'Analytics' },
     { to: '/tpo/audit', icon: FileText, label: 'Audit Log' },
   ],
+  company: [
+    { to: '/company/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { to: '/company/drives', icon: Briefcase, label: 'Drives' },
+    { to: '/company/ai-shortlists', icon: Brain, label: 'AI Shortlists' },
+    { to: '/company/profile', icon: Users, label: 'Profile' },
+  ],
   admin: [
     { to: '/admin/settings', icon: Settings, label: 'College Settings' },
     { to: '/admin/users', icon: Users, label: 'User Management' },
@@ -31,6 +37,7 @@ const NAV = {
 const ROLE_COLORS = {
   student: 'bg-indigo-100 text-indigo-700',
   tpo: 'bg-green-100 text-green-700',
+  company: 'bg-blue-100 text-blue-700',
   admin: 'bg-amber-100 text-amber-700',
 };
 

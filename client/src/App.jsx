@@ -35,6 +35,13 @@ import Shortlisting from './pages/tpo/Shortlisting';
 import RoundManagement from './pages/tpo/RoundManagement';
 import SelectionPanel from './pages/tpo/SelectionPanel';
 
+// Company
+import CompanyDashboard from './pages/company/Dashboard';
+import CompanyDrives from './pages/company/Drives';
+import CompanyDriveApplicants from './pages/company/DriveApplicants';
+import CompanyAiShortlists from './pages/company/AiShortlists';
+import CompanyProfile from './pages/company/Profile';
+
 // Admin
 import CollegeSettings from './pages/admin/CollegeSettings';
 import UserManagement from './pages/admin/UserManagement';
@@ -93,6 +100,13 @@ export default function App() {
           <Route path="/tpo/drives/:id/shortlist" element={<RequireRole role="tpo"><Shortlisting /></RequireRole>} />
           <Route path="/tpo/drives/:id/rounds" element={<RequireRole role="tpo"><RoundManagement /></RequireRole>} />
           <Route path="/tpo/drives/:id/selection" element={<RequireRole role="tpo"><SelectionPanel /></RequireRole>} />
+
+          {/* Company */}
+          <Route path="/company/dashboard" element={<RequireRole role="company"><CompanyDashboard /></RequireRole>} />
+          <Route path="/company/drives" element={<RequireRole role="company"><CompanyDrives /></RequireRole>} />
+          <Route path="/company/drives/:id" element={<RequireRole role="company"><CompanyDriveApplicants /></RequireRole>} />
+          <Route path="/company/ai-shortlists" element={<RequireRole role="company"><CompanyAiShortlists /></RequireRole>} />
+          <Route path="/company/profile" element={<RequireRole role="company"><CompanyProfile /></RequireRole>} />
 
           {/* Admin */}
           <Route path="/admin/settings" element={<RequireRole role="admin"><CollegeSettings /></RequireRole>} />

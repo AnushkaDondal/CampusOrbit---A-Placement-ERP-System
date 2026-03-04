@@ -8,7 +8,7 @@ export async function mint(req, res) {
   try {
     const app = await Application.findById(req.params.applicationId)
       .populate('studentId', 'name walletAddress')
-      .populate('driveId', 'title company anchor')
+      .populate({ path: 'driveId', populate: { path: 'companyId', select: 'name companyProfile' } })
       .lean();
 
     if (!app) return error(res, 'Application not found', 404);
@@ -16,12 +16,13 @@ export async function mint(req, res) {
     if (app.status !== 'selected') return error(res, 'Student must be selected first', 400);
 
     const college = await College.findById(app.collegeId).lean();
-    if (!college?.nftCollectionId) return error(res, 'NFT collection not configured for college', 400);
+    if (!college?.nftCollectionId) return error(res, 'NFT collection not configured. Set it up in Admin → College Settings first.', 400);
 
     const { cc } = req.app.locals.services;
+    const companyName = app.driveId?.companyId?.name || app.driveId?.company?.name || 'Unknown';
     const metadata = {
       studentName: app.studentId.name,
-      company: app.driveId.company.name,
+      company: companyName,
       role: app.offer.role,
       package: app.offer.package,
       date: new Date().toISOString(),
@@ -49,7 +50,7 @@ export async function mint(req, res) {
 
 export async function mintBatch(req, res) {
   try {
-    const drive = await Drive.findById(req.params.driveId).lean();
+    const drive = await Drive.findById(req.params.driveId).populate('companyId', 'name companyProfile').lean();
     if (!drive) return error(res, 'Drive not found', 404);
     if (drive.collegeId.toString() !== req.user.collegeId.toString()) return error(res, 'Forbidden', 403);
 
@@ -60,15 +61,18 @@ export async function mintBatch(req, res) {
     if (!apps.length) return error(res, 'No selected students found for this drive', 404);
 
     const college = await College.findById(req.user.collegeId).lean();
+    if (!college?.nftCollectionId) return error(res, 'NFT collection not configured. Set it up in Admin → College Settings first.', 400);
+
     const { cc } = req.app.locals.services;
+    const companyName = drive.companyId?.name || drive.company?.name || 'Unknown';
 
     const items = apps.map(app => ({
       to: app.studentId.walletAddress,
       metadata: {
         studentName: app.studentId.name,
-        company: drive.company.name,
-        role: app.offer.role,
-        package: app.offer.package,
+        company: companyName,
+        role: app.offer?.role,
+        package: app.offer?.package,
         date: new Date().toISOString(),
         applicationHash: app.integrityHash,
       },

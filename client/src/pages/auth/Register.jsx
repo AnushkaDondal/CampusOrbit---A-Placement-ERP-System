@@ -13,11 +13,18 @@ const schema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
   confirmPassword: z.string(),
-  role: z.enum(['student', 'tpo', 'admin']),
+  role: z.enum(['student', 'tpo', 'admin', 'company']),
   collegeCode: z.string().min(1),
+  companyId: z.string().optional(),
+  companyName: z.string().optional(),
+  companyAddress: z.string().optional(),
+  phone: z.string().optional(),
+  tpoId: z.string().optional(),
 }).refine(d => d.password === d.confirmPassword, { message: "Passwords don't match", path: ['confirmPassword'] });
 
-const DASHBOARD = { student: '/student/dashboard', tpo: '/tpo/dashboard', admin: '/admin/settings' };
+const DASHBOARD = { student: '/student/dashboard', tpo: '/tpo/dashboard', admin: '/admin/settings', company: '/company/dashboard' };
+
+const INPUT_CLASS = 'w-full bg-white border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100';
 
 export default function Register() {
   const { register: registerUser } = useAuthStore();
@@ -25,10 +32,26 @@ export default function Register() {
   const [walletInfo, setWalletInfo] = useState(null);
   const [registeredRole, setRegisteredRole] = useState(null);
   const [saved, setSaved] = useState(false);
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(schema) });
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(schema) });
+
+  const selectedRole = watch('role');
 
   const onSubmit = async (data) => {
-    const result = await registerUser({ name: data.name, email: data.email, password: data.password, role: data.role, collegeCode: data.collegeCode });
+    const payload = {
+      name: data.name, email: data.email, password: data.password,
+      role: data.role, collegeCode: data.collegeCode,
+    };
+    if (data.role === 'company') {
+      payload.companyId = data.companyId;
+      payload.companyName = data.companyName;
+      payload.companyAddress = data.companyAddress;
+      payload.phone = data.phone;
+    }
+    if (data.role === 'tpo') {
+      payload.tpoId = data.tpoId;
+      payload.phone = data.phone;
+    }
+    const result = await registerUser(payload);
     if (result.mnemonic) {
       setRegisteredRole(result.user.role);
       setWalletInfo({ walletAddress: result.walletAddress, mnemonic: result.mnemonic });
@@ -57,20 +80,49 @@ export default function Register() {
           ].map(({ name, label, type }) => (
             <div key={name}>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>
-              <input {...register(name)} type={type}
-                className="w-full bg-white border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+              <input {...register(name)} type={type} className={INPUT_CLASS} />
               {errors[name] && <p className="text-red-600 text-xs mt-1">{errors[name].message}</p>}
             </div>
           ))}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Role</label>
-            <select {...register('role')} className="w-full bg-white border border-gray-300 rounded-lg px-4 py-2.5 text-gray-900 text-sm focus:outline-none focus:border-indigo-500">
+            <select {...register('role')} className={INPUT_CLASS}>
               <option value="student">Student</option>
               <option value="tpo">TPO Staff</option>
+              <option value="company">Company</option>
               <option value="admin">Admin</option>
             </select>
           </div>
+
+          {selectedRole === 'company' && (
+            <>
+              {[
+                { name: 'companyId', label: 'Company ID', type: 'text' },
+                { name: 'companyName', label: 'Company Name', type: 'text' },
+                { name: 'companyAddress', label: 'Company Address', type: 'text' },
+                { name: 'phone', label: 'Phone', type: 'tel' },
+              ].map(({ name, label, type }) => (
+                <div key={name}>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>
+                  <input {...register(name)} type={type} className={INPUT_CLASS} />
+                </div>
+              ))}
+            </>
+          )}
+
+          {selectedRole === 'tpo' && (
+            <>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">TPO ID</label>
+                <input {...register('tpoId')} type="text" className={INPUT_CLASS} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone</label>
+                <input {...register('phone')} type="tel" className={INPUT_CLASS} />
+              </div>
+            </>
+          )}
 
           <NeonButton type="submit" disabled={isSubmitting} className="w-full justify-center">
             {isSubmitting ? 'Creating account...' : 'Create Account'}
@@ -84,7 +136,7 @@ export default function Register() {
 
       <Modal isOpen={!!walletInfo} onClose={() => {}} title="Save Your Wallet — IMPORTANT">
         <div className="space-y-4">
-          <p className="text-sm text-red-600 font-medium">⚠️ This is shown ONCE. Save your mnemonic phrase now.</p>
+          <p className="text-sm text-red-600 font-medium">This is shown ONCE. Save your mnemonic phrase now.</p>
           <div>
             <label className="text-xs text-gray-500">Wallet Address</label>
             <HashDisplay hash={walletInfo?.walletAddress} />

@@ -50,6 +50,11 @@ export default function Login() {
         Don't have an account?{' '}
         <Link to="/register" className="text-indigo-600 hover:text-indigo-700 font-medium">Register</Link>
       </p>
+      <div className="flex items-center justify-center gap-3 mt-3 pt-3 border-t border-gray-100">
+        <Link to="/verify/record" className="text-xs text-gray-400 hover:text-indigo-600 transition-colors">Verify Record</Link>
+        <span className="text-gray-300">·</span>
+        <Link to="/verify/credential" className="text-xs text-gray-400 hover:text-indigo-600 transition-colors">Verify Credential</Link>
+      </div>
     </div>
   );
 }

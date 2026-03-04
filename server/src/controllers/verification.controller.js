@@ -5,8 +5,8 @@ import { success, error } from '../utils/response.js';
 
 const MODEL_MAP = { drive: Drive, application: Application };
 const FIELDS_MAP = {
-  drive: (r) => ({ _id: r._id?.toString(), title: r.title, company: r.company, status: r.status, eligibility: r.eligibility }),
-  application: (r) => ({ _id: r._id?.toString(), studentId: r.studentId?.toString(), driveId: r.driveId?.toString(), status: r.status, eligibilitySnapshot: r.eligibilitySnapshot }),
+  drive: (r) => ({ _id: r._id?.toString(), title: r.title, company: r.company, roles: r.roles, eligibility: r.eligibility, rounds: r.rounds, timeline: r.timeline, status: r.status, collegeId: r.collegeId?.toString() }),
+  application: (r) => ({ _id: r._id?.toString(), studentId: r.studentId?.toString(), driveId: r.driveId?.toString(), status: r.status, eligibilitySnapshot: r.eligibilitySnapshot, offer: r.offer && Object.keys(r.offer).length > 0 ? r.offer : undefined }),
 };
 
 export async function verifyRecord(req, res) {

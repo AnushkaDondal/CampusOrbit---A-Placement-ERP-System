@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Application } from '../models/Application.js';
 import { Drive } from '../models/Drive.js';
 import { User } from '../models/User.js';
@@ -7,13 +8,35 @@ import { success, error } from '../utils/response.js';
 export async function overview(req, res) {
   try {
     const collegeId = req.user.collegeId;
-    const [totalPlaced, avgPackageResult, activeDrives, totalRecords, verifiedRecords] = await Promise.all([
+    const collegeObjId = new mongoose.Types.ObjectId(collegeId);
+
+    const [
+      totalStudents,
+      totalCompanies,
+      totalJobs,
+      totalApplications,
+      totalPlaced,
+      avgPackageResult,
+      activeDrives,
+      pipeline,
+      totalRecords,
+      verifiedRecords,
+    ] = await Promise.all([
+      User.countDocuments({ collegeId, role: 'student', isActive: { $ne: false } }),
+      User.countDocuments({ collegeId, role: 'company', isActive: { $ne: false } }),
+      Drive.countDocuments({ collegeId }),
+      Application.countDocuments({ collegeId }),
       Application.countDocuments({ collegeId, status: 'selected' }),
       Application.aggregate([
-        { $match: { collegeId, status: 'selected', 'offer.package': { $exists: true } } },
-        { $group: { _id: null, avg: { $avg: { $toDouble: '$offer.package' } } } },
+        { $match: { collegeId: collegeObjId, status: 'selected', 'offer.package': { $exists: true } } },
+        { $addFields: { _pkgNum: { $convert: { input: { $trim: { input: { $replaceAll: { input: '$offer.package', find: 'LPA', replacement: '' } } } }, to: 'double', onError: 0, onNull: 0 } } } },
+        { $group: { _id: null, avg: { $avg: '$_pkgNum' } } },
       ]),
       Drive.countDocuments({ collegeId, status: { $in: ['open', 'in-progress'] } }),
+      Application.aggregate([
+        { $match: { collegeId: collegeObjId } },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
       Application.countDocuments({ collegeId }),
       Application.countDocuments({ collegeId, integrityHash: { $ne: null } }),
     ]);
@@ -21,7 +44,17 @@ export async function overview(req, res) {
     const avgPackage = avgPackageResult[0]?.avg || 0;
     const integrityHealth = totalRecords > 0 ? Math.round((verifiedRecords / totalRecords) * 100) : 0;
 
-    return success(res, { totalPlaced, avgPackage, activeDrives, integrityHealth });
+    return success(res, {
+      totalStudents,
+      totalCompanies,
+      totalJobs,
+      totalApplications,
+      totalPlaced,
+      avgPackage,
+      activeDrives,
+      pipeline: pipeline.map(p => ({ status: p._id, count: p.count })),
+      integrityHealth,
+    });
   } catch (err) {
     return error(res, err.message);
   }
@@ -62,7 +95,8 @@ export async function companyWise(req, res) {
       { $match: { collegeId, status: 'selected' } },
       { $lookup: { from: 'drives', localField: 'driveId', foreignField: '_id', as: 'drive' } },
       { $unwind: '$drive' },
-      { $group: { _id: '$drive.company.name', count: { $sum: 1 }, avgPackage: { $avg: { $toDouble: '$offer.package' } } } },
+      { $addFields: { _pkgNum: { $convert: { input: { $trim: { input: { $replaceAll: { input: '$offer.package', find: 'LPA', replacement: '' } } } }, to: 'double', onError: 0, onNull: 0 } } } },
+      { $group: { _id: '$drive.company.name', count: { $sum: 1 }, avgPackage: { $avg: '$_pkgNum' } } },
       { $sort: { count: -1 } },
     ]);
     return success(res, data.map(d => ({ company: d._id, placed: d.count, avgPackage: Math.round(d.avgPackage) })));

@@ -12,11 +12,9 @@ const integrityEntrySchema = new mongoose.Schema({
 const driveSchema = new mongoose.Schema({
   collegeId: { type: mongoose.Schema.Types.ObjectId, ref: 'College', required: true },
   title: { type: String, required: true },
-  company: {
-    name: { type: String, required: true },
-    logo: String,
-    website: String,
-  },
+  description: { type: String },
+  companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  skillsRequired: [{ type: String }],
   roles: [{
     title: String,
     package: String,
@@ -58,6 +56,7 @@ const driveSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 driveSchema.index({ collegeId: 1, status: 1 });
+driveSchema.index({ companyId: 1 });
 driveSchema.index({ 'timeline.registrationEnd': 1 });
 
 export const Drive = mongoose.model('Drive', driveSchema);

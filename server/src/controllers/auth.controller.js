@@ -10,8 +10,13 @@ const registerSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(['student', 'tpo', 'admin']),
+  role: z.enum(['student', 'tpo', 'admin', 'company']),
   collegeCode: z.string().min(1),
+  companyId: z.string().optional(),
+  companyName: z.string().optional(),
+  companyAddress: z.string().optional(),
+  phone: z.string().optional(),
+  tpoId: z.string().optional(),
 });
 
 const generateTokens = (userId, role, collegeId) => {
@@ -25,7 +30,7 @@ export async function register(req, res) {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) return error(res, parsed.error.flatten().fieldErrors, 400);
 
-  const { name, email, password, role, collegeCode } = parsed.data;
+  const { name, email, password, role, collegeCode, companyId, companyName, companyAddress, phone, tpoId } = parsed.data;
   const { cc } = req.app.locals.services;
 
   try {
@@ -58,15 +63,24 @@ export async function register(req, res) {
       console.error('Wallet creation failed:', walletErr.message);
     }
 
-    const user = await User.create({
+    const userData = {
       name, email, passwordHash, role, walletAddress,
       collegeId: college._id,
-    });
+    };
+
+    // Role-specific profile data
+    if (role === 'company') {
+      userData.companyProfile = { companyId, companyName, companyAddress, phone };
+    } else if (role === 'tpo') {
+      userData.tpoProfile = { tpoId, collegeName: college.name, collegeAddress: '', phone };
+    }
+
+    const user = await User.create(userData);
 
     const tokens = generateTokens(user._id, user.role, user.collegeId);
 
-    const userData = { _id: user._id, name, email, role, walletAddress, collegeId: user.collegeId };
-    return success(res, { user: userData, tokens, walletAddress, mnemonic, walletCreated }, 201);
+    const responseUser = { _id: user._id, name, email, role, walletAddress, collegeId: user.collegeId, profile: user.profile, companyProfile: user.companyProfile, tpoProfile: user.tpoProfile };
+    return success(res, { user: responseUser, tokens, walletAddress, mnemonic, walletCreated }, 201);
   } catch (err) {
     console.error('Register error:', err);
     return error(res, 'Registration failed', 500);
@@ -85,7 +99,7 @@ export async function login(req, res) {
     if (!valid) return error(res, 'Invalid credentials', 401);
 
     const tokens = generateTokens(user._id, user.role, user.collegeId);
-    const userData = { _id: user._id, name: user.name, email, role: user.role, walletAddress: user.walletAddress, collegeId: user.collegeId };
+    const userData = { _id: user._id, name: user.name, email, role: user.role, walletAddress: user.walletAddress, collegeId: user.collegeId, profile: user.profile, companyProfile: user.companyProfile, tpoProfile: user.tpoProfile };
 
     return success(res, { user: userData, tokens });
   } catch (err) {

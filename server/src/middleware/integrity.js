@@ -30,7 +30,7 @@ export const withIntegrity = (entityType, extractFields, Model) =>
           const college = await College.findById(req.user.collegeId).lean();
           const signerAddress = entityType === 'user' && req.user.role === 'student'
             ? req.user.walletAddress
-            : college?.tpoWalletAddress;
+            : (college?.tpoWalletAddress || req.user.walletAddress);
 
           if (signerAddress) {
             const chainEntry = await integrity.hashAndChain(
