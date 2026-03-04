@@ -42,11 +42,22 @@ export default function TPODriveDetail() {
   const { allApps, fetchDriveApplications, shortlist, select, reject } = useApplicationStore();
   const [tab, setTab] = useState('Overview');
   const [selectModal, setSelectModal] = useState({ open: false, appId: null, role: '', package: '' });
+  const [auditLogs, setAuditLogs] = useState([]);
 
   useEffect(() => {
     fetchDrive(id);
     fetchDriveApplications(id);
   }, [id]);
+
+  useEffect(() => {
+    if (tab === 'Audit') {
+      const appIds = new Set(allApps.map(a => a._id));
+      api.get('/integrity/audit-log?limit=100').then(({ data }) => {
+        const driveAudits = (data.data || []).filter(l => l.entityId === id || appIds.has(l.entityId));
+        setAuditLogs(driveAudits);
+      }).catch(() => {});
+    }
+  }, [tab, id]);
 
   const handleClose = async () => {
     try { await closeDrive(id); toast.success('Drive closed and anchored on-chain!'); fetchDrive(id); }
@@ -152,20 +163,62 @@ export default function TPODriveDetail() {
       )}
 
       {tab === 'Integrity' && (
-        <GlassCard className="p-6 space-y-4">
-          <IntegrityBadge status={currentDrive.anchor?.anchorTx ? 'ANCHORED' : 'PENDING'} hash={currentDrive.integrityHash} />
-          {currentDrive.anchor?.anchorTx && (
-            <div className="space-y-2 text-sm">
-              <div><span className="text-gray-400">Merkle Root: </span><span className="font-mono text-xs">{currentDrive.anchor.merkleRoot?.slice(0, 20)}...</span></div>
-              <ChainTxLink txHash={currentDrive.anchor.anchorTx} label="Anchor Transaction" />
-            </div>
+        <div className="space-y-4">
+          <GlassCard className="p-6 space-y-4">
+            <IntegrityBadge
+              status={currentDrive.anchor?.anchorTx ? 'ANCHORED' : currentDrive.integrityHash ? 'VERIFIED' : 'PENDING'}
+              hash={currentDrive.integrityHash}
+            />
+            {currentDrive.anchor?.anchorTx && (
+              <div className="space-y-2 text-sm">
+                <div><span className="text-gray-400">Merkle Root: </span><span className="font-mono text-xs">{currentDrive.anchor.merkleRoot?.slice(0, 20)}...</span></div>
+                <ChainTxLink txHash={currentDrive.anchor.anchorTx} label="Anchor Transaction" />
+              </div>
+            )}
+          </GlassCard>
+          {allApps.length > 0 && (
+            <GlassCard className="p-6">
+              <h3 className="font-semibold text-sm mb-3">Application Hashes</h3>
+              <div className="space-y-2">
+                {allApps.map(a => (
+                  <div key={a._id} className="flex items-center justify-between text-sm p-2 bg-gray-50 rounded-lg">
+                    <span className="text-gray-700">{a.studentId?.name || 'Student'}</span>
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={a.status} />
+                      {a.integrityHash ? (
+                        <span className="font-mono text-xs text-green-600">{a.integrityHash.slice(0, 10)}...{a.integrityHash.slice(-6)}</span>
+                      ) : (
+                        <span className="text-xs text-gray-400">No hash</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </GlassCard>
           )}
-        </GlassCard>
+        </div>
       )}
 
       {tab === 'Audit' && (
         <GlassCard className="p-6">
-          <p className="text-gray-400 text-sm">Audit log entries from on-chain activity</p>
+          {auditLogs.length > 0 ? (
+            <div className="space-y-3">
+              {auditLogs.map(log => (
+                <div key={log._id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900">{log.action}</span>
+                    <span className="text-xs text-gray-400 ml-2">by {log.userId?.name || 'System'}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-xs text-gray-500">{log.newHash?.slice(0, 12)}...</span>
+                    <span className="text-xs text-gray-400">{new Date(log.timestamp).toLocaleString()}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-gray-400 text-sm">No audit log entries for this drive yet.</p>
+          )}
         </GlassCard>
       )}
 
