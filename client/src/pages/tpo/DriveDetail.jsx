@@ -1,0 +1,199 @@
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useDriveStore } from '../../stores/driveStore';
+import { useApplicationStore } from '../../stores/applicationStore';
+import { GlassCard } from '../../components/ui/GlassCard';
+import { NeonButton } from '../../components/ui/NeonButton';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { DataTable } from '../../components/ui/DataTable';
+import { ChainTxLink } from '../../components/ui/ChainTxLink';
+import { IntegrityBadge } from '../../components/ui/IntegrityBadge';
+import api from '../../services/api';
+import toast from 'react-hot-toast';
+import { clsx } from 'clsx';
+
+const TABS = ['Overview', 'Applications', 'Rounds', 'Integrity', 'Audit'];
+
+const appColumns = (onShortlist, onOpenSelect, onReject) => [
+  { header: 'Name', accessorFn: r => r.studentId?.name },
+  { header: 'Branch', accessorFn: r => r.studentId?.profile?.branch || '—' },
+  { header: 'CGPA', accessorFn: r => r.studentId?.profile?.cgpa || '—' },
+  { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <StatusBadge status={getValue()} /> },
+  {
+    header: 'Actions', cell: ({ row }) => (
+      <div className="flex gap-2">
+        <button onClick={() => onShortlist(row.original._id)} className="text-xs text-accent hover:underline">Shortlist</button>
+        <button onClick={() => onOpenSelect(row.original._id)} className="text-xs text-verified hover:underline">Select</button>
+        <button onClick={() => onReject(row.original._id)} className="text-xs text-tampered hover:underline">Reject</button>
+      </div>
+    )
+  },
+];
+
+export default function TPODriveDetail() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { currentDrive, fetchDrive, closeDrive } = useDriveStore();
+  const { allApps, fetchDriveApplications, shortlist, select, reject } = useApplicationStore();
+  const [tab, setTab] = useState('Overview');
+  const [selectModal, setSelectModal] = useState({ open: false, appId: null, role: '', package: '' });
+
+  useEffect(() => {
+    fetchDrive(id);
+    fetchDriveApplications(id);
+  }, [id]);
+
+  const handleClose = async () => {
+    try { await closeDrive(id); toast.success('Drive closed and anchored on-chain!'); fetchDrive(id); }
+    catch {}
+  };
+
+  const handleShortlist = async (appId) => { try { await shortlist(appId); fetchDriveApplications(id); } catch {} };
+  const handleReject = async (appId) => { try { await reject(appId); fetchDriveApplications(id); } catch {} };
+
+  const openSelectModal = (appId) => setSelectModal({ open: true, appId, role: '', package: '' });
+
+  const confirmSelect = async () => {
+    if (!selectModal.role || !selectModal.package) return;
+    try {
+      await select(selectModal.appId, { role: selectModal.role, package: selectModal.package });
+      setSelectModal({ open: false, appId: null, role: '', package: '' });
+      fetchDriveApplications(id);
+      toast.success('Student selected successfully');
+    } catch {}
+  };
+
+  if (!currentDrive) return null;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">{currentDrive.title}</h1>
+          <p className="text-gray-400">{currentDrive.company?.name}</p>
+        </div>
+        <div className="flex gap-3">
+          <StatusBadge status={currentDrive.status} />
+          {currentDrive.status === 'open' && <NeonButton variant="secondary" onClick={handleClose}>Close & Anchor Drive</NeonButton>}
+          {currentDrive.status === 'draft' && (
+            <NeonButton onClick={() => api.post(`/drives/${id}/publish`).then(() => fetchDrive(id))}>Publish</NeonButton>
+          )}
+        </div>
+      </div>
+
+      <div className="flex gap-1 border-b border-gray-200">
+        {TABS.map(t => (
+          <button key={t} onClick={() => setTab(t)}
+            className={clsx('px-4 py-2 text-sm transition-colors', tab === t ? 'text-accent border-b-2 border-accent' : 'text-gray-400 hover:text-gray-900')}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'Overview' && (
+        <div className="grid grid-cols-2 gap-6">
+          <GlassCard className="p-6">
+            <h3 className="font-semibold mb-3">Eligibility</h3>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-gray-400">Min CGPA</span><span>{currentDrive.eligibility?.minCgpa}</span></div>
+              <div className="flex justify-between"><span className="text-gray-400">Max Backlogs</span><span>{currentDrive.eligibility?.maxBacklogs}</span></div>
+              <div className="flex justify-between"><span className="text-gray-400">Branches</span><span>{currentDrive.eligibility?.allowedBranches?.join(', ') || 'All'}</span></div>
+            </div>
+          </GlassCard>
+          <GlassCard className="p-6">
+            <h3 className="font-semibold mb-3">Stats</h3>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-gray-400">Total Applications</span><span>{allApps.length}</span></div>
+              <div className="flex justify-between"><span className="text-gray-400">Shortlisted</span><span>{allApps.filter(a => a.status === 'shortlisted').length}</span></div>
+              <div className="flex justify-between"><span className="text-gray-400">Selected</span><span>{allApps.filter(a => a.status === 'selected').length}</span></div>
+            </div>
+          </GlassCard>
+        </div>
+      )}
+
+      {tab === 'Applications' && (
+        <div className="space-y-3">
+          <div className="flex gap-3">
+            <NeonButton variant="secondary" onClick={() => navigate(`/tpo/drives/${id}/shortlist`)}>Manage Shortlisting</NeonButton>
+            <NeonButton variant="secondary" onClick={() => navigate(`/tpo/drives/${id}/rounds`)}>Manage Rounds</NeonButton>
+            <NeonButton variant="secondary" onClick={() => navigate(`/tpo/drives/${id}/selection`)}>Final Selection</NeonButton>
+          </div>
+          <DataTable columns={appColumns(handleShortlist, openSelectModal, handleReject)} data={allApps} />
+        </div>
+      )}
+
+      {tab === 'Rounds' && (
+        <GlassCard className="p-6 space-y-4">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="font-semibold">Round Management</h3>
+            <NeonButton variant="secondary" onClick={() => navigate(`/tpo/drives/${id}/rounds`)}>Open Round Manager</NeonButton>
+          </div>
+          {currentDrive.rounds?.length > 0 ? (
+            <div className="space-y-3">
+              {currentDrive.rounds.map((round, idx) => (
+                <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
+                  <div>
+                    <span className="font-medium text-sm">{round.name}</span>
+                    <span className="text-xs text-gray-400 ml-2">Round {round.sequence}</span>
+                  </div>
+                  <StatusBadge status={round.status} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-gray-400 text-sm">No rounds configured for this drive.</p>
+          )}
+        </GlassCard>
+      )}
+
+      {tab === 'Integrity' && (
+        <GlassCard className="p-6 space-y-4">
+          <IntegrityBadge status={currentDrive.anchor?.anchorTx ? 'ANCHORED' : 'PENDING'} hash={currentDrive.integrityHash} />
+          {currentDrive.anchor?.anchorTx && (
+            <div className="space-y-2 text-sm">
+              <div><span className="text-gray-400">Merkle Root: </span><span className="font-mono text-xs">{currentDrive.anchor.merkleRoot?.slice(0, 20)}...</span></div>
+              <ChainTxLink txHash={currentDrive.anchor.anchorTx} label="Anchor Transaction" />
+            </div>
+          )}
+        </GlassCard>
+      )}
+
+      {tab === 'Audit' && (
+        <GlassCard className="p-6">
+          <p className="text-gray-400 text-sm">Audit log entries from on-chain activity</p>
+        </GlassCard>
+      )}
+
+      {selectModal.open && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm space-y-4">
+            <h3 className="font-semibold text-lg">Confirm Selection</h3>
+            <div>
+              <label className="text-sm text-gray-500">Role / Designation</label>
+              <input
+                value={selectModal.role}
+                onChange={e => setSelectModal(p => ({ ...p, role: e.target.value }))}
+                placeholder="e.g. Software Engineer"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 mt-1 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-sm text-gray-500">Package (LPA)</label>
+              <input
+                value={selectModal.package}
+                onChange={e => setSelectModal(p => ({ ...p, package: e.target.value }))}
+                placeholder="e.g. 6.5"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 mt-1 text-sm"
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setSelectModal({ open: false, appId: null, role: '', package: '' })}
+                className="text-sm text-gray-500 hover:text-gray-700">Cancel</button>
+              <NeonButton onClick={confirmSelect}>Confirm Select</NeonButton>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
