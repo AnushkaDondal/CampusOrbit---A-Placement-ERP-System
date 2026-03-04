@@ -25,7 +25,9 @@ export default function MyApplications() {
                 <Link key={app._id} to={`/student/applications/${app._id}`}>
                   <div className="p-4 bg-white border border-gray-200 rounded-xl hover:border-accent/30 transition-colors">
                     <div className="font-medium text-sm">{app.driveId?.title || 'Drive'}</div>
-                    <div className="text-xs text-gray-400 mt-1">{app.driveId?.company?.name}</div>
+                    <div className="text-xs text-gray-400 mt-1">
+                      {app.driveId?.companyId?.companyProfile?.companyName || app.driveId?.companyId?.name || app.driveId?.company?.name || '—'}
+                    </div>
                   </div>
                 </Link>
               ))}

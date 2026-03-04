@@ -49,8 +49,13 @@ export function Sidebar() {
     <aside className="w-64 bg-white border-r border-gray-200 flex flex-col h-full">
       {/* Logo */}
       <div className="px-6 py-5 border-b border-gray-100">
-        <div className="text-xl font-bold text-indigo-600 tracking-tight">PlaceChain</div>
-        <div className="text-xs text-gray-400 mt-0.5 font-medium uppercase tracking-wide">Placement ERP</div>
+        <div className="flex items-center gap-2">
+          <img src="/logo.png" alt="CampusOrbit" className="h-8 w-auto" />
+          <div>
+            <div className="text-lg font-bold text-indigo-600 tracking-tight">CampusOrbit</div>
+            <div className="text-xs text-gray-400 font-medium uppercase tracking-wide">Empowering Students</div>
+          </div>
+        </div>
       </div>
 
       {/* Nav */}

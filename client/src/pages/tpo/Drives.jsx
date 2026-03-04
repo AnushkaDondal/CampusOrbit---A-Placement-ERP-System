@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 
 const columns = [
   { header: 'Title', accessorKey: 'title', cell: ({ row }) => <Link to={`/tpo/drives/${row.original._id}`} className="text-accent hover:underline">{row.original.title}</Link> },
-  { header: 'Company', accessorFn: r => r.company?.name },
+  { header: 'Company', accessorFn: r => r.companyId?.companyProfile?.companyName || r.companyId?.name || r.company?.name || '—' },
   { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <StatusBadge status={getValue()} /> },
   { header: 'Roles', accessorFn: r => r.roles?.length || 0 },
 ];

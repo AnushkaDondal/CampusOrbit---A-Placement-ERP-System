@@ -7,8 +7,11 @@ export function AuthLayout() {
       {/* Left panel — brand */}
       <div className="hidden lg:flex lg:w-1/2 bg-indigo-600 flex-col justify-between p-12">
         <div>
-          <div className="text-white font-bold text-2xl tracking-tight">PlaceChain</div>
-          <div className="text-indigo-200 text-sm mt-1">Placement ERP · Powered by Blockchain</div>
+          <div className="flex items-center gap-3 mb-1">
+            <img src="/logo.png" alt="CampusOrbit" className="h-10 w-auto brightness-0 invert" />
+            <div className="text-white font-bold text-2xl tracking-tight">CampusOrbit</div>
+          </div>
+          <div className="text-indigo-200 text-sm mt-1">Empowering Students</div>
         </div>
         <div className="space-y-6">
           <div className="flex items-start gap-4">
@@ -44,7 +47,7 @@ export function AuthLayout() {
           </div>
         </div>
         <div className="text-indigo-300 text-xs">
-          © 2026 PlaceChain. All rights reserved.
+          © 2026 CampusOrbit. All rights reserved.
         </div>
       </div>
 
@@ -52,8 +55,11 @@ export function AuthLayout() {
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-md">
           <div className="lg:hidden mb-8 text-center">
-            <div className="text-2xl font-bold text-indigo-600">PlaceChain</div>
-            <div className="text-gray-500 text-sm mt-1">Placement ERP · Powered by Blockchain</div>
+            <div className="flex items-center justify-center gap-2">
+              <img src="/logo.png" alt="CampusOrbit" className="h-8 w-auto" />
+              <div className="text-2xl font-bold text-indigo-600">CampusOrbit</div>
+            </div>
+            <div className="text-gray-500 text-sm mt-1">Empowering Students</div>
           </div>
           <Outlet />
         </div>

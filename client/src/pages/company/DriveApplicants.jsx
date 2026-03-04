@@ -41,6 +41,19 @@ export default function DriveApplicants() {
     { header: 'Status', cell: ({ row }) => <StatusBadge status={row.original.status} /> },
     { id: 'aiScore', header: 'AI Score', accessorFn: r => r.aiScore != null ? `${r.aiScore}%` : '-' },
     { id: 'aiReasoning', header: 'AI Reasoning', accessorFn: r => r.aiReasoning || '-' },
+    {
+      id: 'resume',
+      header: 'Resume',
+      cell: ({ row }) => {
+        const cid = row.original.studentId?.profile?.resumeCID;
+        return cid ? (
+          <a href={`https://ipfs.io/ipfs/${cid}`} target="_blank" rel="noopener noreferrer"
+            className="text-xs text-indigo-600 hover:underline">
+            View ↗
+          </a>
+        ) : <span className="text-xs text-gray-400">—</span>;
+      }
+    },
   ];
 
   const handleExport = () => {

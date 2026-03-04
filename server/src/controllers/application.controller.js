@@ -75,7 +75,11 @@ export async function apply(req, res) {
 export async function myApplications(req, res) {
   try {
     const apps = await Application.find({ studentId: req.user._id })
-      .populate('driveId', 'title company status timeline')
+      .populate({
+        path: 'driveId',
+        select: 'title status timeline company companyId',
+        populate: { path: 'companyId', select: 'name companyProfile' },
+      })
       .lean();
     return success(res, apps);
   } catch (err) {
@@ -87,7 +91,11 @@ export async function getById(req, res) {
   try {
     const app = await Application.findById(req.params.id)
       .populate('studentId', 'name email profile walletAddress')
-      .populate('driveId', 'title company rounds')
+      .populate({
+        path: 'driveId',
+        select: 'title company rounds companyId',
+        populate: { path: 'companyId', select: 'name companyProfile' },
+      })
       .lean();
     if (!app) return error(res, 'Application not found', 404);
     return success(res, app);

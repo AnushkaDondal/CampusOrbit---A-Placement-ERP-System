@@ -13,6 +13,8 @@ export default function Profile() {
   const [integrity, setIntegrity] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [form, setForm] = useState({});
+  const [resumeUploading, setResumeUploading] = useState(false);
+  const [resumeInfo, setResumeInfo] = useState(null);
 
   useEffect(() => {
     if (user?._id) {
@@ -28,11 +30,36 @@ export default function Profile() {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (profile?.profile?.resumeCID) {
+      setResumeInfo({ cid: profile.profile.resumeCID, hash: profile.profile.resumeHash });
+    }
+  }, [profile]);
+
   const save = async () => {
     await api.put(`/students/${user._id}/profile`, { profile: form });
     toast.success('Profile updated');
     setIsEditing(false);
     getMe();
+  };
+
+  const handleResumeUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('resume', file);
+    setResumeUploading(true);
+    try {
+      const { data } = await api.post(`/students/${user._id}/resume`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setResumeInfo(data.data);
+      toast.success('Resume uploaded successfully!');
+    } catch {
+      // error shown by interceptor
+    } finally {
+      setResumeUploading(false);
+    }
   };
 
   const inputClass = 'w-full bg-gray-100 border border-gray-200 rounded-lg px-3 py-1.5 text-sm mt-1';
@@ -160,6 +187,51 @@ export default function Profile() {
               {profile?.profile?.achievements || '—'}
             </div>
           )}
+        </GlassCard>
+
+        {/* Resume */}
+        <GlassCard className="p-6">
+          <h2 className="text-lg font-semibold mb-4">Resume</h2>
+          {resumeInfo?.cid ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
+                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                Resume uploaded to IPFS
+              </div>
+              <div className="text-xs text-gray-400 font-mono break-all">CID: {resumeInfo.cid}</div>
+              <a
+                href={`https://ipfs.io/ipfs/${resumeInfo.cid}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-700 font-medium"
+              >
+                View Resume ↗
+              </a>
+            </div>
+          ) : (
+            <p className="text-sm text-gray-400 mb-3">No resume uploaded yet.</p>
+          )}
+          <div className="mt-4">
+            <label className="cursor-pointer">
+              <input
+                type="file"
+                accept=".pdf,image/png,image/jpeg"
+                className="hidden"
+                onChange={handleResumeUpload}
+                disabled={resumeUploading}
+              />
+              <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                resumeUploading
+                  ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                  : 'bg-white text-indigo-600 border-indigo-200 hover:bg-indigo-50 cursor-pointer'
+              }`}>
+                {resumeUploading ? 'Uploading...' : resumeInfo?.cid ? 'Replace Resume' : 'Upload Resume'}
+              </span>
+            </label>
+            <p className="text-xs text-gray-400 mt-1.5">PDF, PNG or JPG · Max 5 MB</p>
+          </div>
         </GlassCard>
 
         {isEditing && <NeonButton onClick={save} className="w-full">Save Changes</NeonButton>}

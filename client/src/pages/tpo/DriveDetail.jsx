@@ -25,6 +25,19 @@ const appColumns = (onShortlist, onOpenSelect, onReject) => [
   }},
   { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <StatusBadge status={getValue()} /> },
   {
+    id: 'resume',
+    header: 'Resume',
+    cell: ({ row }) => {
+      const cid = row.original.studentId?.profile?.resumeCID;
+      return cid ? (
+        <a href={`https://ipfs.io/ipfs/${cid}`} target="_blank" rel="noopener noreferrer"
+          className="text-xs text-indigo-600 hover:underline">
+          View ↗
+        </a>
+      ) : <span className="text-xs text-gray-400">—</span>;
+    }
+  },
+  {
     header: 'Actions', cell: ({ row }) => (
       <div className="flex gap-2">
         <button onClick={() => onShortlist(row.original._id)} className="text-xs text-accent hover:underline">Shortlist</button>

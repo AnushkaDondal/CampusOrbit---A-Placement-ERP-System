@@ -19,7 +19,12 @@ export default function ApplicationDetail() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{app.driveId?.title}</h1>
+        <div>
+          <h1 className="text-2xl font-bold">{app.driveId?.title}</h1>
+          <p className="text-sm text-gray-400 mt-0.5">
+            {app.driveId?.companyId?.companyProfile?.companyName || app.driveId?.companyId?.name || app.driveId?.company?.name || ''}
+          </p>
+        </div>
         <StatusBadge status={app.status} />
       </div>
 
