@@ -36,8 +36,16 @@ const userSchema = new mongoose.Schema({
     collegeAddress: String,
     resumeCID: String,
     resumeHash: String,
+    tenthPercentage: Number,
+    twelfthPercentage: Number,
     linkedIn: String,
     github: String,
+    projects: [{
+      title: String,
+      description: String,
+      techStack: [String],
+      link: String,
+    }],
   },
 
   // Company-specific profile

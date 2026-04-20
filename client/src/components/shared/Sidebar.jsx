@@ -9,6 +9,7 @@ const NAV = {
     { to: '/student/drives', icon: Briefcase, label: 'Drives' },
     { to: '/student/applications', icon: FileText, label: 'My Applications' },
     { to: '/student/credentials', icon: Award, label: 'Credentials' },
+    { to: '/student/career-tools', icon: Brain, label: 'AI Career Tools' },
     { to: '/student/disputes', icon: MessageSquare, label: 'Raise Dispute' },
     { to: '/student/profile', icon: Users, label: 'Profile' },
   ],

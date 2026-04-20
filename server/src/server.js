@@ -27,6 +27,9 @@ import analyticsRoutes from './routes/analytics.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import companyRoutes from './routes/company.routes.js';
 import aiRoutes from './routes/ai.routes.js';
+import notificationRoutes from './routes/notification.routes.js';
+import { Drive } from './models/Drive.js';
+import { checkDeadlineReminders } from './controllers/notification.controller.js';
 
 const app = express();
 
@@ -60,18 +63,38 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/company', companyRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // ─── Health ───────────────────────────────────────────────────────────────────
 app.get('/api/health', async (req, res) => {
+  const data = { server: 'ok', chaincraft: 'unreachable', chaincraftUrl: config.CHAINCRAFT_BASE_URL, details: null };
   try {
     const ccHealth = await ccService.healthCheck();
-    res.json({ success: true, data: { server: 'ok', chaincraft: ccHealth } });
-  } catch {
-    res.json({ success: true, data: { server: 'ok', chaincraft: 'unreachable' } });
+    data.chaincraft = ccHealth;
+    data.details = 'All services operational';
+  } catch (err) {
+    data.details = `ChainCraft error: ${err.message}. Check CHAINCRAFT_BASE_URL and CHAINCRAFT_API_KEY in server .env`;
   }
+  res.json({ success: true, data });
 });
 
 app.use(errorHandler);
+
+// ─── Drive Scheduler ─────────────────────────────────────────────────────────
+async function activateScheduledDrives() {
+  try {
+    const now = new Date();
+    const result = await Drive.updateMany(
+      { status: 'draft', 'timeline.startTime': { $lte: now, $ne: null } },
+      { $set: { status: 'open' } }
+    );
+    if (result.modifiedCount > 0) {
+      console.log(`[Scheduler] Auto-published ${result.modifiedCount} drive(s)`);
+    }
+  } catch (err) {
+    console.error('[Scheduler] Error activating drives:', err.message);
+  }
+}
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 async function start() {
@@ -80,6 +103,14 @@ async function start() {
     console.log(`🚀 PlaceChain server running on port ${config.PORT}`);
     console.log(`   ChainCraft: ${config.CHAINCRAFT_BASE_URL}`);
   });
+
+  // Poll every 60 seconds to auto-activate scheduled drives
+  setInterval(activateScheduledDrives, 60_000);
+  activateScheduledDrives(); // Run once on startup
+
+  // Check for deadline reminders every hour
+  setInterval(checkDeadlineReminders, 60 * 60 * 1000);
+  checkDeadlineReminders();
 }
 
 start();

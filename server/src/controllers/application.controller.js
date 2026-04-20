@@ -29,13 +29,21 @@ export async function apply(req, res) {
     if (existing) return error(res, 'Already applied to this drive', 409);
 
     const student = await User.findById(req.user._id).lean();
-    const { backlogs, branch, yearWiseCgpa } = student.profile || {};
+    const p = student.profile || {};
+
+    // Enforce profile completion before applying
+    const missing = [];
+    if (!p.prnNumber?.toString().trim()) missing.push('PRN Number');
+    if (!p.branch?.toString().trim()) missing.push('Branch');
+    if (!p.year) missing.push('Year');
+    if (!p.phone?.toString().trim()) missing.push('Phone');
+    if (missing.length > 0) {
+      return error(res, `Complete your profile before applying. Missing: ${missing.join(', ')}`, 400);
+    }
+
+    const { backlogs, branch, yearWiseCgpa } = p;
     const cgpaValues = Object.values(yearWiseCgpa || {}).filter(v => v > 0);
     const cgpa = cgpaValues.length ? +(cgpaValues.reduce((a, b) => a + b, 0) / cgpaValues.length).toFixed(2) : 0;
-
-    const { cc } = req.app.locals.services;
-    const snapshotData = canonicalize({ cgpa, backlogs, branch, studentId: req.user._id.toString(), driveId });
-    const { hash: snapshotHash } = await cc.hashData(snapshotData);
 
     // Check eligibility
     const elig = drive.eligibility;
@@ -44,6 +52,17 @@ export async function apply(req, res) {
       (!elig.maxBacklogs || backlogs <= elig.maxBacklogs) &&
       (!elig.allowedBranches?.length || elig.allowedBranches.includes(branch))
     );
+
+    // Hash eligibility snapshot (non-blocking — apply succeeds even if ChainCraft is down)
+    let snapshotHash = null;
+    try {
+      const { cc } = req.app.locals.services;
+      const snapshotData = canonicalize({ cgpa, backlogs, branch, studentId: req.user._id.toString(), driveId });
+      const result = await cc.hashData(snapshotData);
+      snapshotHash = result.hash;
+    } catch (hashErr) {
+      console.error('Snapshot hash failed (non-fatal):', hashErr.message);
+    }
 
     const app = await Application.create({
       studentId: req.user._id,
@@ -54,16 +73,18 @@ export async function apply(req, res) {
       additionalNotes,
     });
 
-    // Trigger integrity hash
+    // Trigger integrity hash (non-blocking)
     const { integrity } = req.app.locals.services;
     try {
-      const chainEntry = await integrity.hashAndChain(appFields(app), null, student.walletAddress);
-      await Application.findByIdAndUpdate(app._id, {
-        integrityHash: chainEntry.hash,
-        $push: { integrityChain: chainEntry },
-      });
+      if (student.walletAddress) {
+        const chainEntry = await integrity.hashAndChain(appFields(app), null, student.walletAddress);
+        await Application.findByIdAndUpdate(app._id, {
+          integrityHash: chainEntry.hash,
+          $push: { integrityChain: chainEntry },
+        });
+      }
     } catch (hashErr) {
-      console.error('Application integrity hash failed:', hashErr.message);
+      console.error('Application integrity hash failed (non-fatal):', hashErr.message);
     }
 
     return success(res, app.toObject(), 201);
@@ -134,13 +155,24 @@ export async function updateRound(req, res) {
     if (!existing) return error(res, 'Application not found', 404);
     if (existing.collegeId.toString() !== req.user.collegeId.toString()) return error(res, 'Forbidden', 403);
 
-    const { cc } = req.app.locals.services;
-    const college = await College.findById(req.user.collegeId).lean();
-    const signerAddress = college?.tpoWalletAddress || req.user.walletAddress;
+    // Hash + sign round data (non-blocking — round update succeeds even if ChainCraft is down)
+    let hash = null;
+    let signature = null;
+    try {
+      const { cc } = req.app.locals.services;
+      const college = await College.findById(req.user.collegeId).lean();
+      const signerAddress = college?.tpoWalletAddress || req.user.walletAddress;
 
-    const roundData = canonicalize({ roundIndex, status, remarks, applicationId: req.params.id });
-    const { hash } = await cc.hashData(roundData);
-    const { signature } = await cc.signWithWallet(signerAddress, roundData);
+      if (signerAddress) {
+        const roundData = canonicalize({ roundIndex, status, remarks, applicationId: req.params.id });
+        const hashResult = await cc.hashData(roundData);
+        hash = hashResult.hash;
+        const sigResult = await cc.signWithWallet(signerAddress, roundData);
+        signature = sigResult.signature;
+      }
+    } catch (ccErr) {
+      console.error('Round hash/sign failed (non-fatal):', ccErr.message);
+    }
 
     const app = await Application.findByIdAndUpdate(
       req.params.id,

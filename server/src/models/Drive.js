@@ -21,6 +21,10 @@ const driveSchema = new mongoose.Schema({
     location: String,
     description: String,
   }],
+  salaryRange: {
+    min: Number,
+    max: Number,
+  },
   eligibility: {
     minCgpa: { type: Number, default: 0 },
     maxBacklogs: { type: Number, default: 99 },
@@ -35,6 +39,7 @@ const driveSchema = new mongoose.Schema({
     status: { type: String, enum: ['upcoming', 'ongoing', 'completed'], default: 'upcoming' },
   }],
   timeline: {
+    startTime: Date,
     registrationStart: Date,
     registrationEnd: Date,
     driveDate: Date,
@@ -58,5 +63,6 @@ const driveSchema = new mongoose.Schema({
 driveSchema.index({ collegeId: 1, status: 1 });
 driveSchema.index({ companyId: 1 });
 driveSchema.index({ 'timeline.registrationEnd': 1 });
+driveSchema.index({ status: 1, 'timeline.startTime': 1 });
 
 export const Drive = mongoose.model('Drive', driveSchema);

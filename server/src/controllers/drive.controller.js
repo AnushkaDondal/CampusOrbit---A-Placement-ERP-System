@@ -6,6 +6,7 @@ import { User } from '../models/User.js';
 import { College } from '../models/College.js';
 import { withIntegrity } from '../middleware/integrity.js';
 import { success, error, paginated } from '../utils/response.js';
+import { notifyDrivePublished } from './notification.controller.js';
 
 const driveFields = (d) => ({
   _id: d._id?.toString(),
@@ -54,7 +55,7 @@ export const create = [
   withIntegrity('drive', driveFields, Drive),
   async (req, res) => {
     try {
-      const allowed = ['title', 'companyId', 'roles', 'description', 'eligibility', 'rounds', 'timeline'];
+      const allowed = ['title', 'companyId', 'roles', 'description', 'eligibility', 'rounds', 'timeline', 'salaryRange', 'skillsRequired'];
       const body = {};
       allowed.forEach(k => { if (req.body[k] !== undefined) body[k] = req.body[k]; });
       const drive = await Drive.create({
@@ -74,7 +75,7 @@ export const update = [
   withIntegrity('drive', driveFields, Drive),
   async (req, res) => {
     try {
-      const allowed = ['title', 'companyId', 'roles', 'description', 'eligibility', 'rounds', 'timeline'];
+      const allowed = ['title', 'companyId', 'roles', 'description', 'eligibility', 'rounds', 'timeline', 'salaryRange', 'skillsRequired'];
       const updates = {};
       allowed.forEach(k => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
       const drive = await Drive.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true }).lean();
@@ -90,6 +91,10 @@ export async function publish(req, res) {
   try {
     const drive = await Drive.findByIdAndUpdate(req.params.id, { status: 'open' }, { new: true }).lean();
     if (!drive) return error(res, 'Drive not found', 404);
+
+    // Notify students about the new drive
+    notifyDrivePublished(drive);
+
     return success(res, drive);
   } catch (err) {
     return error(res, err.message);
@@ -188,6 +193,21 @@ export async function applications(req, res) {
       .populate({ path: 'driveId', populate: { path: 'companyId', select: 'name companyProfile' } })
       .lean();
     return success(res, apps);
+  } catch (err) {
+    return error(res, err.message);
+  }
+}
+
+export async function deleteDrive(req, res) {
+  try {
+    const drive = await Drive.findById(req.params.id);
+    if (!drive) return error(res, 'Drive not found', 404);
+    if (drive.collegeId.toString() !== req.user.collegeId.toString()) return error(res, 'Forbidden', 403);
+    if (drive.status !== 'draft') return error(res, 'Only draft drives can be deleted', 400);
+
+    await Application.deleteMany({ driveId: drive._id });
+    await Drive.findByIdAndDelete(drive._id);
+    return success(res, { message: 'Drive deleted' });
   } catch (err) {
     return error(res, err.message);
   }

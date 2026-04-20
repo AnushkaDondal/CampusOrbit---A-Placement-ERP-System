@@ -30,7 +30,10 @@ export default function DisputeDetail() {
       </div>
       <GlassCard className="p-6 space-y-4">
         <p className="text-sm text-gray-600">{dispute.description}</p>
-        <div className="text-xs text-gray-400">Raised by: {dispute.studentId?.name}</div>
+        <div className="text-xs text-gray-400 space-y-1">
+          <div>Raised by: {dispute.studentId?.name}</div>
+          <div>Drive: {dispute.driveId?.title || '—'} — {dispute.driveId?.companyId?.companyProfile?.companyName || dispute.driveId?.companyId?.name || ''}</div>
+        </div>
       </GlassCard>
       <GlassCard className="p-6 space-y-4">
         <h2 className="font-semibold">Votes</h2>

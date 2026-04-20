@@ -60,7 +60,9 @@ export async function setupNFT(req, res) {
 
   try {
     const ownerAddress = req.user.walletAddress;
-    if (!ownerAddress) return error(res, 'Admin wallet not found — register again to create a wallet', 400);
+    if (!ownerAddress) {
+      return error(res, 'Admin wallet not found. Go to User Management and create a wallet for yourself first, or re-register when ChainCraft is online.', 400);
+    }
     // Auto-fund from faucet; ignore errors (rate-limited or already funded)
     await cc.fundWallet(ownerAddress).catch(() => cc.faucetDrip(ownerAddress).catch(() => {}));
     const result = await cc.createNFTCollection(
@@ -71,7 +73,10 @@ export async function setupNFT(req, res) {
     await college.save();
     return success(res, { collectionId: college.nftCollectionId, contractAddress: college.nftContractAddress });
   } catch (err) {
-    return error(res, err.message, 502);
+    const msg = err.message?.includes('ECONNREFUSED') || err.message?.includes('ENOTFOUND') || err.message?.includes('timeout')
+      ? 'ChainCraft service is unreachable. Check System Health and verify CHAINCRAFT_BASE_URL in .env.'
+      : `NFT setup failed: ${err.message}`;
+    return error(res, msg, 502);
   }
 }
 
@@ -82,7 +87,9 @@ export async function setupGovernance(req, res) {
 
   try {
     const deployerAddress = req.user.walletAddress;
-    if (!deployerAddress) return error(res, 'Admin wallet not found — register again to create a wallet', 400);
+    if (!deployerAddress) {
+      return error(res, 'Admin wallet not found. Go to User Management and create a wallet for yourself first, or re-register when ChainCraft is online.', 400);
+    }
     // Auto-fund from faucet; ignore errors (rate-limited or already funded)
     await cc.fundWallet(deployerAddress).catch(() => cc.faucetDrip(deployerAddress).catch(() => {}));
     const result = await cc.createGovernance(`${college.code} Disputes`, 3, deployerAddress);
@@ -90,7 +97,10 @@ export async function setupGovernance(req, res) {
     await college.save();
     return success(res, { governanceId: college.governanceId });
   } catch (err) {
-    return error(res, err.message, 502);
+    const msg = err.message?.includes('ECONNREFUSED') || err.message?.includes('ENOTFOUND') || err.message?.includes('timeout')
+      ? 'ChainCraft service is unreachable. Check System Health and verify CHAINCRAFT_BASE_URL in .env.'
+      : `Governance setup failed: ${err.message}`;
+    return error(res, msg, 502);
   }
 }
 
@@ -103,16 +113,41 @@ export async function listUsers(req, res) {
   return success(res, users);
 }
 
+export async function createWallet(req, res) {
+  try {
+    // Allow admin to create wallet for themselves or any user in their college
+    const targetId = req.params.id === 'me' ? req.user._id : req.params.id;
+    const user = await User.findOne({ _id: targetId, collegeId: req.user.collegeId });
+    if (!user) return error(res, 'User not found', 404);
+    if (user.walletAddress) return error(res, 'User already has a wallet', 400);
+
+    const { cc } = req.app.locals.services;
+    const wallet = await cc.createWallet();
+    user.walletAddress = wallet.address;
+    await user.save();
+
+    return success(res, { walletAddress: wallet.address, mnemonic: wallet.mnemonic });
+  } catch (err) {
+    const msg = err.message?.includes('ECONNREFUSED') || err.message?.includes('ENOTFOUND') || err.message?.includes('timeout')
+      ? 'ChainCraft service is unreachable. Wallet creation requires a running ChainCraft server. Check System Health.'
+      : `Wallet creation failed: ${err.message}`;
+    return error(res, msg, 502);
+  }
+}
+
 export async function toggleUser(req, res) {
   try {
-    const user = await User.findOneAndUpdate(
-      { _id: req.params.id, collegeId: req.user.collegeId },
-      [{ $set: { isActive: { $not: '$isActive' } } }],
+    const user = await User.findOne({ _id: req.params.id, collegeId: req.user.collegeId }).lean();
+    if (!user) return error(res, 'User not found', 404);
+
+    const newStatus = user.isActive === false ? true : false;
+    const updated = await User.findByIdAndUpdate(
+      user._id,
+      { $set: { isActive: newStatus } },
       { new: true }
     ).select('-passwordHash').lean();
 
-    if (!user) return error(res, 'User not found', 404);
-    return success(res, user);
+    return success(res, updated);
   } catch (err) {
     return error(res, err.message);
   }

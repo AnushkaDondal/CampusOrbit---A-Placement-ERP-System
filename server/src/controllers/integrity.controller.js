@@ -13,13 +13,18 @@ export async function anchorDrive(req, res) {
 
     const college = await College.findById(req.user.collegeId).lean();
     const senderAddress = college?.tpoWalletAddress || req.user.walletAddress;
-    if (!senderAddress) return error(res, 'No wallet address found for anchoring', 400);
+    if (!senderAddress) return error(res, 'No wallet address found for anchoring. Ask your Admin to create a wallet for you via Admin → User Management.', 400);
 
     const applications = await Application.find({ driveId: drive._id }).lean();
     const auditEntries = await AuditLog.find({ entityId: drive._id }).lean();
 
     const { integrity } = req.app.locals.services;
     const anchorResult = await integrity.anchorDrive(drive, applications, auditEntries, senderAddress);
+
+    // Only save anchor record if at least the Merkle root was computed
+    if (!anchorResult.merkleRoot) {
+      return success(res, { partial: true, message: 'Merkle tree could not be built — no anchor saved' }, 200);
+    }
 
     const anchor = await IntegrityAnchor.create({
       collegeId: drive.collegeId,
@@ -33,9 +38,22 @@ export async function anchorDrive(req, res) {
       anchoredAt: anchorResult.anchoredAt,
     });
 
-    return success(res, anchor.toObject(), 201);
+    // Store anchor reference on drive
+    drive.anchor = {
+      merkleRoot: anchorResult.merkleRoot,
+      anchorTx: anchorResult.anchorTx,
+      auditCID: anchorResult.auditCID,
+      anchoredAt: anchorResult.anchoredAt,
+    };
+    await drive.save();
+
+    const isPartial = !anchorResult.anchorTx;
+    return success(res, { ...anchor.toObject(), partial: isPartial }, 201);
   } catch (err) {
-    return error(res, err.message);
+    const msg = err.message?.includes('ECONNREFUSED') || err.message?.includes('ENOTFOUND') || err.message?.includes('timeout')
+      ? 'ChainCraft service is unreachable. Anchoring requires a running ChainCraft server. Check Admin → System Health.'
+      : `Anchoring failed: ${err.message}`;
+    return error(res, msg, 502);
   }
 }
 

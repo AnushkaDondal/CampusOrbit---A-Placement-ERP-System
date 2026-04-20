@@ -51,10 +51,11 @@ const appColumns = (onShortlist, onOpenSelect, onReject) => [
 export default function TPODriveDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { currentDrive, fetchDrive, closeDrive } = useDriveStore();
+  const { currentDrive, fetchDrive, closeDrive, updateDrive, deleteDrive } = useDriveStore();
   const { allApps, fetchDriveApplications, shortlist, select, reject } = useApplicationStore();
   const [tab, setTab] = useState('Overview');
   const [selectModal, setSelectModal] = useState({ open: false, appId: null, role: '', package: '' });
+  const [editModal, setEditModal] = useState({ open: false, title: '', description: '' });
   const [auditLogs, setAuditLogs] = useState([]);
 
   useEffect(() => {
@@ -75,6 +76,28 @@ export default function TPODriveDetail() {
   const handleClose = async () => {
     try { await closeDrive(id); toast.success('Drive closed and anchored on-chain!'); fetchDrive(id); }
     catch {}
+  };
+
+  const handleDelete = async () => {
+    if (!window.confirm('Are you sure you want to delete this draft drive?')) return;
+    try {
+      await deleteDrive(id);
+      toast.success('Drive deleted');
+      navigate('/tpo/drives');
+    } catch {}
+  };
+
+  const openEditModal = () => {
+    setEditModal({ open: true, title: currentDrive.title, description: currentDrive.description || '' });
+  };
+
+  const saveEdit = async () => {
+    try {
+      await updateDrive(id, { title: editModal.title, description: editModal.description });
+      toast.success('Drive updated');
+      setEditModal({ open: false, title: '', description: '' });
+      fetchDrive(id);
+    } catch {}
   };
 
   const handleShortlist = async (appId) => { try { await shortlist(appId); fetchDriveApplications(id); } catch {} };
@@ -99,14 +122,18 @@ export default function TPODriveDetail() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">{currentDrive.title}</h1>
-          <p className="text-gray-400">{currentDrive.company?.name}</p>
+          <p className="text-gray-400">{currentDrive.companyId?.companyProfile?.companyName || currentDrive.companyId?.name || currentDrive.company?.name || ''}</p>
         </div>
         <div className="flex gap-3">
           <StatusBadge status={currentDrive.status} />
-          {currentDrive.status === 'open' && <NeonButton variant="secondary" onClick={handleClose}>Close & Anchor Drive</NeonButton>}
           {currentDrive.status === 'draft' && (
-            <NeonButton onClick={() => api.post(`/drives/${id}/publish`).then(() => fetchDrive(id))}>Publish</NeonButton>
+            <>
+              <NeonButton variant="secondary" onClick={openEditModal}>Edit</NeonButton>
+              <button onClick={handleDelete} className="px-4 py-2 text-sm font-medium text-red-600 border border-red-200 rounded-xl hover:bg-red-50 transition-colors">Delete</button>
+              <NeonButton onClick={() => api.post(`/drives/${id}/publish`).then(() => { toast.success('Drive published!'); fetchDrive(id); })}>Publish</NeonButton>
+            </>
           )}
+          {currentDrive.status === 'open' && <NeonButton variant="secondary" onClick={handleClose}>Close & Anchor Drive</NeonButton>}
         </div>
       </div>
 
@@ -127,6 +154,7 @@ export default function TPODriveDetail() {
               <div className="flex justify-between"><span className="text-gray-400">Min CGPA</span><span>{currentDrive.eligibility?.minCgpa}</span></div>
               <div className="flex justify-between"><span className="text-gray-400">Max Backlogs</span><span>{currentDrive.eligibility?.maxBacklogs}</span></div>
               <div className="flex justify-between"><span className="text-gray-400">Branches</span><span>{currentDrive.eligibility?.allowedBranches?.join(', ') || 'All'}</span></div>
+              {currentDrive.salaryRange?.min != null && <div className="flex justify-between"><span className="text-gray-400">Salary Range</span><span>{currentDrive.salaryRange.min} - {currentDrive.salaryRange.max} LPA</span></div>}
             </div>
           </GlassCard>
           <GlassCard className="p-6">
@@ -146,6 +174,19 @@ export default function TPODriveDetail() {
             <NeonButton variant="secondary" onClick={() => navigate(`/tpo/drives/${id}/shortlist`)}>Manage Shortlisting</NeonButton>
             <NeonButton variant="secondary" onClick={() => navigate(`/tpo/drives/${id}/rounds`)}>Manage Rounds</NeonButton>
             <NeonButton variant="secondary" onClick={() => navigate(`/tpo/drives/${id}/selection`)}>Final Selection</NeonButton>
+            <NeonButton
+              variant="secondary"
+              onClick={async () => {
+                try {
+                  toast.loading('Running AI filter...', { id: 'ai-filter' });
+                  await api.post(`/ai/filter/${id}`);
+                  toast.success('AI filtering complete! Scores updated.', { id: 'ai-filter' });
+                  fetchDriveApplications(id);
+                } catch { toast.dismiss('ai-filter'); }
+              }}
+            >
+              AI Filter
+            </NeonButton>
           </div>
           <DataTable columns={appColumns(handleShortlist, openSelectModal, handleReject)} data={allApps} />
         </div>
@@ -233,6 +274,29 @@ export default function TPODriveDetail() {
             <p className="text-gray-400 text-sm">No audit log entries for this drive yet.</p>
           )}
         </GlassCard>
+      )}
+
+      {editModal.open && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-md space-y-4">
+            <h3 className="font-semibold text-lg">Edit Drive</h3>
+            <div>
+              <label className="text-sm text-gray-500">Title</label>
+              <input value={editModal.title} onChange={e => setEditModal(p => ({ ...p, title: e.target.value }))}
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div>
+              <label className="text-sm text-gray-500">Description</label>
+              <textarea value={editModal.description} onChange={e => setEditModal(p => ({ ...p, description: e.target.value }))}
+                rows={4} className="w-full border border-gray-200 rounded-xl px-3 py-2 mt-1 text-sm resize-none" />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setEditModal({ open: false, title: '', description: '' })}
+                className="text-sm text-gray-500 hover:text-gray-700">Cancel</button>
+              <NeonButton onClick={saveEdit}>Save Changes</NeonButton>
+            </div>
+          </div>
+        </div>
       )}
 
       {selectModal.open && (

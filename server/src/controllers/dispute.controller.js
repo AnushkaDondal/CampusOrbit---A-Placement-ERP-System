@@ -14,34 +14,44 @@ export async function create(req, res) {
     if (app.studentId.toString() !== req.user._id.toString()) return error(res, 'Not your application', 403);
 
     const college = await College.findById(req.user.collegeId).lean();
-    if (!college?.governanceId) return error(res, 'Governance not configured for this college', 400);
-
-    // Get current hash for evidence
     const anchor = await IntegrityAnchor.findOne({ driveId: app.driveId }).lean();
     const { cc } = req.app.locals.services;
 
-    // Upload evidence to IPFS
-    const evidenceCID = await cc.uploadJSON({
-      applicationId,
-      originalHash: app.integrityHash,
-      anchor: anchor?.anchorTx,
-      timestamp: new Date().toISOString(),
-    });
+    // Upload evidence to IPFS (non-blocking — dispute still created if this fails)
+    let evidenceCID = null;
+    try {
+      evidenceCID = await cc.uploadJSON({
+        applicationId,
+        originalHash: app.integrityHash,
+        anchor: anchor?.anchorTx,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (ipfsErr) {
+      console.error('Dispute evidence upload failed (non-fatal):', ipfsErr.message);
+    }
 
-    // Create on-chain governance proposal
-    const proposal = await cc.propose(college.governanceId, title, description);
+    // Create on-chain governance proposal (non-blocking)
+    let proposalId = null;
+    if (college?.governanceId) {
+      try {
+        const proposal = await cc.propose(college.governanceId, title, description);
+        proposalId = proposal.proposal_id;
+      } catch (propErr) {
+        console.error('Governance proposal creation failed (non-fatal):', propErr.message);
+      }
+    }
 
     const dispute = await Dispute.create({
       studentId: req.user._id,
       applicationId,
       driveId: app.driveId,
       collegeId: req.user.collegeId,
-      governanceProposalId: proposal.proposal_id,
+      governanceProposalId: proposalId,
       title,
       description,
       evidence: {
         originalHash: app.integrityHash,
-        merkleProofCID: evidenceCID.cid,
+        merkleProofCID: evidenceCID?.cid,
         anchorTx: anchor?.anchorTx,
       },
       status: 'open',
@@ -57,7 +67,11 @@ export async function list(req, res) {
   try {
     const disputes = await Dispute.find({ collegeId: req.user.collegeId })
       .populate('studentId', 'name email')
-      .populate('driveId', 'title company.name')
+      .populate({
+        path: 'driveId',
+        select: 'title companyId',
+        populate: { path: 'companyId', select: 'name companyProfile' },
+      })
       .sort({ createdAt: -1 })
       .lean();
     return success(res, disputes);
@@ -70,7 +84,11 @@ export async function getById(req, res) {
   try {
     const dispute = await Dispute.findById(req.params.id)
       .populate('studentId', 'name email walletAddress')
-      .populate('driveId', 'title company')
+      .populate({
+        path: 'driveId',
+        select: 'title companyId',
+        populate: { path: 'companyId', select: 'name companyProfile' },
+      })
       .populate('votes.voter', 'name role')
       .lean();
     if (!dispute) return error(res, 'Dispute not found', 404);
@@ -95,9 +113,15 @@ export async function vote(req, res) {
     const college = await College.findById(req.user.collegeId).lean();
     const { cc } = req.app.locals.services;
 
-    const chainVote = await cc.vote(college.governanceId, dispute.governanceProposalId, voteValue, reason);
+    let chainTx = null;
+    try {
+      const chainVote = await cc.vote(college.governanceId, dispute.governanceProposalId, voteValue, reason);
+      chainTx = chainVote.tx_hash;
+    } catch (voteErr) {
+      console.error('On-chain vote failed (non-fatal):', voteErr.message);
+    }
 
-    dispute.votes.push({ voter: req.user._id, vote: voteValue, reason, chainTx: chainVote.tx_hash });
+    dispute.votes.push({ voter: req.user._id, vote: voteValue, reason, chainTx });
     dispute.status = 'voting';
     await dispute.save();
 
@@ -116,7 +140,11 @@ export async function execute(req, res) {
     const college = await College.findById(req.user.collegeId).lean();
     const { cc } = req.app.locals.services;
 
-    await cc.executeProposal(college.governanceId, dispute.governanceProposalId);
+    try {
+      await cc.executeProposal(college.governanceId, dispute.governanceProposalId);
+    } catch (execErr) {
+      console.error('On-chain proposal execution failed (non-fatal):', execErr.message);
+    }
 
     dispute.status = 'resolved';
     dispute.resolution = req.body.resolution || 'Resolved by admin';

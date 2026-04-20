@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useDriveStore } from '../../stores/driveStore';
 import { useApplicationStore } from '../../stores/applicationStore';
+import { useAuthStore } from '../../stores/authStore';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { NeonButton } from '../../components/ui/NeonButton';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ChainTxLink } from '../../components/ui/ChainTxLink';
 import toast from 'react-hot-toast';
 
+function isProfileComplete(user) {
+  const p = user?.profile || {};
+  return !!(p.prnNumber?.toString().trim() && p.branch?.toString().trim() && p.year && p.phone?.toString().trim());
+}
+
 export default function DriveDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { currentDrive, fetchDrive } = useDriveStore();
   const { apply } = useApplicationStore();
+  const { user } = useAuthStore();
   const [additionalNotes, setAdditionalNotes] = useState('');
   const [isApplying, setIsApplying] = useState(false);
 
@@ -22,6 +30,11 @@ export default function DriveDetail() {
   const companyName = currentDrive.companyId?.companyProfile?.companyName || currentDrive.companyId?.name || currentDrive.company?.name;
 
   const handleApply = async () => {
+    if (!isProfileComplete(user)) {
+      toast.error('Please complete your profile before applying');
+      navigate('/student/profile');
+      return;
+    }
     setIsApplying(true);
     try {
       await apply(id, additionalNotes);
@@ -49,6 +62,9 @@ export default function DriveDetail() {
             <div className="flex justify-between"><span className="text-gray-400">Min CGPA</span><span>{currentDrive.eligibility?.minCgpa}</span></div>
             <div className="flex justify-between"><span className="text-gray-400">Max Backlogs</span><span>{currentDrive.eligibility?.maxBacklogs}</span></div>
             <div className="flex justify-between"><span className="text-gray-400">Branches</span><span>{currentDrive.eligibility?.allowedBranches?.join(', ') || 'All'}</span></div>
+            {currentDrive.salaryRange?.min != null && (
+              <div className="flex justify-between"><span className="text-gray-400">Salary Range</span><span>{currentDrive.salaryRange.min} - {currentDrive.salaryRange.max} LPA</span></div>
+            )}
           </div>
         </GlassCard>
 

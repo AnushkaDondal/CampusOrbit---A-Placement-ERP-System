@@ -16,7 +16,6 @@ const schema = z.object({
   role: z.enum(['student', 'tpo', 'admin', 'company']),
   collegeCode: z.string().min(1),
   companyId: z.string().optional(),
-  companyName: z.string().optional(),
   companyAddress: z.string().optional(),
   phone: z.string().optional(),
   tpoId: z.string().optional(),
@@ -43,9 +42,8 @@ export default function Register() {
     };
     if (data.role === 'company') {
       payload.companyId = data.companyId;
-      payload.companyName = data.companyName;
+      payload.companyName = data.name;
       payload.companyAddress = data.companyAddress;
-      payload.phone = data.phone;
     }
     if (data.role === 'tpo') {
       payload.tpoId = data.tpoId;
@@ -71,9 +69,19 @@ export default function Register() {
         <h2 className="text-2xl font-bold text-gray-900 mb-1">Create Account</h2>
         <p className="text-sm text-gray-500 mb-6">Join your placement portal</p>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Role</label>
+            <select {...register('role')} className={INPUT_CLASS}>
+              <option value="student">Student</option>
+              <option value="tpo">TPO Staff</option>
+              <option value="company">Company</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+
           {[
-            { name: 'name', label: 'Full Name', type: 'text' },
-            { name: 'email', label: 'Email', type: 'email' },
+            { name: 'name', label: selectedRole === 'company' ? 'Company Name' : 'Full Name', type: 'text' },
+            { name: 'email', label: selectedRole === 'company' ? 'Company Email' : 'Email', type: 'email' },
             { name: 'password', label: 'Password', type: 'password' },
             { name: 'confirmPassword', label: 'Confirm Password', type: 'password' },
             { name: 'collegeCode', label: 'College Code', type: 'text' },
@@ -85,23 +93,11 @@ export default function Register() {
             </div>
           ))}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Role</label>
-            <select {...register('role')} className={INPUT_CLASS}>
-              <option value="student">Student</option>
-              <option value="tpo">TPO Staff</option>
-              <option value="company">Company</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
-
           {selectedRole === 'company' && (
             <>
               {[
                 { name: 'companyId', label: 'Company ID', type: 'text' },
-                { name: 'companyName', label: 'Company Name', type: 'text' },
                 { name: 'companyAddress', label: 'Company Address', type: 'text' },
-                { name: 'phone', label: 'Phone', type: 'tel' },
               ].map(({ name, label, type }) => (
                 <div key={name}>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>

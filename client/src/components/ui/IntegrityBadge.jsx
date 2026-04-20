@@ -3,10 +3,12 @@ import { motion } from 'framer-motion';
 import { clsx } from 'clsx';
 
 const STATES = {
-  VERIFIED: { icon: ShieldCheck, label: 'Verified',  color: 'text-green-700',  bg: 'bg-green-50 border-green-200' },
-  TAMPERED: { icon: ShieldAlert, label: 'Tampered',  color: 'text-red-700',    bg: 'bg-red-50 border-red-200' },
-  PENDING:  { icon: Loader2,     label: 'Pending',   color: 'text-amber-700',  bg: 'bg-amber-50 border-amber-200' },
-  ANCHORED: { icon: Link2,       label: 'Anchored',  color: 'text-blue-700',   bg: 'bg-blue-50 border-blue-200' },
+  VERIFIED:   { icon: ShieldCheck, label: 'Verified',    color: 'text-green-700',  bg: 'bg-green-50 border-green-200' },
+  TAMPERED:   { icon: ShieldAlert, label: 'Tampered',    color: 'text-red-700',    bg: 'bg-red-50 border-red-200' },
+  PENDING:    { icon: Loader2,     label: 'Pending',     color: 'text-amber-700',  bg: 'bg-amber-50 border-amber-200' },
+  ANCHORED:   { icon: Link2,       label: 'Anchored',    color: 'text-blue-700',   bg: 'bg-blue-50 border-blue-200' },
+  NOT_HASHED: { icon: Loader2,     label: 'Not Hashed',  color: 'text-gray-500',   bg: 'bg-gray-50 border-gray-200' },
+  HASH_ONLY:  { icon: ShieldCheck, label: 'Hash Valid',  color: 'text-green-700',  bg: 'bg-green-50 border-green-200' },
 };
 
 export function IntegrityBadge({ status = 'PENDING', hash }) {

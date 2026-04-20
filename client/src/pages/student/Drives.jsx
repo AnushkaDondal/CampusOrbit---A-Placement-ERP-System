@@ -1,19 +1,27 @@
 import { useEffect, useState } from 'react';
 import { useDriveStore } from '../../stores/driveStore';
 import { useApplicationStore } from '../../stores/applicationStore';
+import { useAuthStore } from '../../stores/authStore';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { NeonButton } from '../../components/ui/NeonButton';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Search, Filter } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const BRANCHES = ['CS', 'IT', 'ENTC', 'MECH', 'CIVIL', 'EE'];
 const STATUSES = ['open', 'in-progress', 'completed'];
 
+function isProfileComplete(user) {
+  const p = user?.profile || {};
+  return !!(p.prnNumber?.toString().trim() && p.branch?.toString().trim() && p.year && p.phone?.toString().trim());
+}
+
 export default function StudentDrives() {
   const { drives, fetchDrives } = useDriveStore();
   const { apply } = useApplicationStore();
+  const { user } = useAuthStore();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -46,6 +54,11 @@ export default function StudentDrives() {
   });
 
   const handleApply = async (driveId) => {
+    if (!isProfileComplete(user)) {
+      toast.error('Please complete your profile before applying');
+      navigate('/student/profile');
+      return;
+    }
     const additionalNotes = window.prompt('Any additional notes for your application? (optional)') || '';
     setApplying(driveId);
     try {
@@ -103,7 +116,7 @@ export default function StudentDrives() {
               <StatusBadge status={drive.status} />
             </div>
             <div className="text-xs text-gray-400 space-y-1">
-              <div>CGPA: {drive.eligibility?.minCgpa || 0}+ | Backlogs: &le;{drive.eligibility?.maxBacklogs ?? 99}</div>
+              <div>CGPA: {drive.eligibility?.minCgpa || 0}+ | Backlogs: &le;{drive.eligibility?.maxBacklogs ?? 99}{drive.salaryRange?.min != null ? ` | ${drive.salaryRange.min}-${drive.salaryRange.max} LPA` : ''}</div>
               {drive.eligibility?.allowedBranches?.length > 0 && (
                 <div>Branches: {drive.eligibility.allowedBranches.join(', ')}</div>
               )}

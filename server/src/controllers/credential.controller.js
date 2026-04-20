@@ -18,6 +18,8 @@ export async function mint(req, res) {
     const college = await College.findById(app.collegeId).lean();
     if (!college?.nftCollectionId) return error(res, 'NFT collection not configured. Set it up in Admin → College Settings first.', 400);
 
+    if (!app.studentId?.walletAddress) return error(res, 'Student wallet not found. The student needs to re-register or have their wallet created via Admin panel.', 400);
+
     const { cc } = req.app.locals.services;
     const companyName = app.driveId?.companyId?.name || app.driveId?.company?.name || 'Unknown';
     const metadata = {
@@ -44,7 +46,10 @@ export async function mint(req, res) {
       qrUrl: `/api/credentials/qr/${tokenId}`,
     });
   } catch (err) {
-    return error(res, err.message);
+    const msg = err.message?.includes('ECONNREFUSED') || err.message?.includes('ENOTFOUND') || err.message?.includes('timeout')
+      ? 'ChainCraft service is unreachable. NFT minting requires a running ChainCraft server. Check Admin → System Health.'
+      : `NFT minting failed: ${err.message}`;
+    return error(res, msg, 502);
   }
 }
 
@@ -87,7 +92,10 @@ export async function mintBatch(req, res) {
 
     return success(res, { minted: apps.length, tokenIds: result.token_ids });
   } catch (err) {
-    return error(res, err.message);
+    const msg = err.message?.includes('ECONNREFUSED') || err.message?.includes('ENOTFOUND') || err.message?.includes('timeout')
+      ? 'ChainCraft service is unreachable. NFT minting requires a running ChainCraft server. Check Admin → System Health.'
+      : `Batch NFT minting failed: ${err.message}`;
+    return error(res, msg, 502);
   }
 }
 
@@ -117,7 +125,10 @@ export async function verify(req, res) {
     ]);
     return success(res, { valid: tokenResult.valid, metadata: nftMeta?.metadata });
   } catch (err) {
-    return error(res, err.message);
+    const msg = err.message?.includes('ECONNREFUSED') || err.message?.includes('ENOTFOUND') || err.message?.includes('timeout')
+      ? 'ChainCraft service is unreachable. Credential verification requires a running ChainCraft server.'
+      : `Verification failed: ${err.message}`;
+    return error(res, msg, 502);
   }
 }
 

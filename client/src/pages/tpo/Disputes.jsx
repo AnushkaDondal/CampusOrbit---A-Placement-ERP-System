@@ -7,6 +7,8 @@ import api from '../../services/api';
 const columns = [
   { header: 'Title', accessorKey: 'title', cell: ({ row }) => <Link to={`/tpo/disputes/${row.original._id}`} className="text-accent hover:underline">{row.original.title}</Link> },
   { header: 'Student', accessorFn: r => r.studentId?.name },
+  { header: 'Drive', accessorFn: r => r.driveId?.title || '—' },
+  { header: 'Company', accessorFn: r => r.driveId?.companyId?.companyProfile?.companyName || r.driveId?.companyId?.name || '—' },
   { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <StatusBadge status={getValue()} /> },
   { header: 'Votes', accessorFn: r => r.votes?.length || 0 },
 ];

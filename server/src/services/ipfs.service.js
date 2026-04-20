@@ -7,9 +7,9 @@ export class IPFSService {
    * Hash a file buffer then upload to IPFS via ChainCraft.
    * @returns {{ cid: string, fileHash: string }}
    */
-  async uploadResume(fileBuffer) {
-    const { hash: fileHash } = await this.cc.hashFile(fileBuffer);
-    const { cid } = await this.cc.uploadFile(fileBuffer);
+  async uploadResume(fileBuffer, mimetype, filename) {
+    const { hash: fileHash } = await this.cc.hashFile(fileBuffer, mimetype, filename);
+    const { cid } = await this.cc.uploadFile(fileBuffer, mimetype, filename);
     return { cid, fileHash };
   }
 

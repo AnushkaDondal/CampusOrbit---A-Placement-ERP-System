@@ -6,9 +6,13 @@ export function useAuth() {
   const navigate = useNavigate();
 
   const loginAndRedirect = async (email, password) => {
-    const user = await store.login(email, password);
-    const dashboards = { student: '/student/dashboard', tpo: '/tpo/dashboard', company: '/company/dashboard', admin: '/admin/settings' };
-    navigate(dashboards[user.role] || '/login');
+    try {
+      const user = await store.login(email, password);
+      const dashboards = { student: '/student/dashboard', tpo: '/tpo/dashboard', company: '/company/dashboard', admin: '/admin/settings' };
+      navigate(dashboards[user.role] || '/login');
+    } catch {
+      // toast already shown by API interceptor
+    }
   };
 
   return { ...store, loginAndRedirect };

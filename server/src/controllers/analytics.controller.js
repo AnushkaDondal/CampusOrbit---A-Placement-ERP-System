@@ -62,9 +62,9 @@ export async function overview(req, res) {
 
 export async function placementStats(req, res) {
   try {
-    const collegeId = req.user.collegeId;
+    const collegeObjId = new mongoose.Types.ObjectId(req.user.collegeId);
     const monthly = await Application.aggregate([
-      { $match: { collegeId, status: 'selected' } },
+      { $match: { collegeId: collegeObjId, status: 'selected' } },
       { $group: { _id: { month: { $month: '$appliedAt' }, year: { $year: '$appliedAt' } }, count: { $sum: 1 } } },
       { $sort: { '_id.year': 1, '_id.month': 1 } },
     ]);
@@ -76,9 +76,9 @@ export async function placementStats(req, res) {
 
 export async function branchWise(req, res) {
   try {
-    const collegeId = req.user.collegeId;
+    const collegeObjId = new mongoose.Types.ObjectId(req.user.collegeId);
     const data = await Application.aggregate([
-      { $match: { collegeId, status: 'selected' } },
+      { $match: { collegeId: collegeObjId, status: 'selected' } },
       { $group: { _id: '$eligibilitySnapshot.branch', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]);
@@ -90,9 +90,9 @@ export async function branchWise(req, res) {
 
 export async function companyWise(req, res) {
   try {
-    const collegeId = req.user.collegeId;
+    const collegeObjId = new mongoose.Types.ObjectId(req.user.collegeId);
     const data = await Application.aggregate([
-      { $match: { collegeId, status: 'selected' } },
+      { $match: { collegeId: collegeObjId, status: 'selected' } },
       { $lookup: { from: 'drives', localField: 'driveId', foreignField: '_id', as: 'drive' } },
       { $unwind: '$drive' },
       { $addFields: { _pkgNum: { $convert: { input: { $trim: { input: { $replaceAll: { input: '$offer.package', find: 'LPA', replacement: '' } } } }, to: 'double', onError: 0, onNull: 0 } } } },
@@ -100,6 +100,54 @@ export async function companyWise(req, res) {
       { $sort: { count: -1 } },
     ]);
     return success(res, data.map(d => ({ company: d._id, placed: d.count, avgPackage: Math.round(d.avgPackage) })));
+  } catch (err) {
+    return error(res, err.message);
+  }
+}
+
+export async function companyWiseDetailed(req, res) {
+  try {
+    const collegeId = req.user.collegeId;
+    const collegeObjId = new mongoose.Types.ObjectId(collegeId);
+    const { companyId } = req.query;
+
+    const matchStage = { collegeId: collegeObjId };
+    const pipeline = [
+      { $match: matchStage },
+      { $lookup: { from: 'drives', localField: 'driveId', foreignField: '_id', as: 'drive' } },
+      { $unwind: '$drive' },
+    ];
+
+    if (companyId) {
+      pipeline.push({ $match: { 'drive.companyId': new mongoose.Types.ObjectId(companyId) } });
+    }
+
+    pipeline.push(
+      { $lookup: { from: 'users', localField: 'drive.companyId', foreignField: '_id', as: 'company' } },
+      { $unwind: { path: '$company', preserveNullAndEmptyArrays: true } },
+      {
+        $group: {
+          _id: { companyId: '$drive.companyId', companyName: { $ifNull: ['$company.companyProfile.companyName', '$company.name'] } },
+          totalApplied: { $sum: 1 },
+          shortlisted: { $sum: { $cond: [{ $eq: ['$status', 'shortlisted'] }, 1, 0] } },
+          inRound: { $sum: { $cond: [{ $eq: ['$status', 'in-round'] }, 1, 0] } },
+          selected: { $sum: { $cond: [{ $eq: ['$status', 'selected'] }, 1, 0] } },
+          rejected: { $sum: { $cond: [{ $eq: ['$status', 'rejected'] }, 1, 0] } },
+        },
+      },
+      { $sort: { 'selected': -1 } }
+    );
+
+    const data = await Application.aggregate(pipeline);
+    return success(res, data.map(d => ({
+      companyId: d._id.companyId,
+      company: d._id.companyName || 'Unknown',
+      totalApplied: d.totalApplied,
+      shortlisted: d.shortlisted,
+      inRound: d.inRound,
+      selected: d.selected,
+      rejected: d.rejected,
+    })));
   } catch (err) {
     return error(res, err.message);
   }

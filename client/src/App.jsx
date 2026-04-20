@@ -18,6 +18,7 @@ import MyApplications from './pages/student/MyApplications';
 import ApplicationDetail from './pages/student/ApplicationDetail';
 import MyCredentials from './pages/student/MyCredentials';
 import RaiseDispute from './pages/student/RaiseDispute';
+import CareerTools from './pages/student/CareerTools';
 
 // TPO
 import TPODashboard from './pages/tpo/Dashboard';
@@ -83,6 +84,7 @@ export default function App() {
           <Route path="/student/applications" element={<RequireRole role="student"><MyApplications /></RequireRole>} />
           <Route path="/student/applications/:id" element={<RequireRole role="student"><ApplicationDetail /></RequireRole>} />
           <Route path="/student/credentials" element={<RequireRole role="student"><MyCredentials /></RequireRole>} />
+          <Route path="/student/career-tools" element={<RequireRole role="student"><CareerTools /></RequireRole>} />
           <Route path="/student/disputes" element={<RequireRole role="student"><RaiseDispute /></RequireRole>} />
 
           {/* TPO */}

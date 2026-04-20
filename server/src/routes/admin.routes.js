@@ -12,5 +12,6 @@ router.post('/college/setup-nft', adminController.setupNFT);
 router.post('/college/setup-governance', adminController.setupGovernance);
 router.get('/users', adminController.listUsers);
 router.put('/users/:id/toggle', adminController.toggleUser);
+router.post('/users/:id/create-wallet', adminController.createWallet);
 
 export default router;

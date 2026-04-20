@@ -37,4 +37,9 @@ export const useDriveStore = create((set) => ({
     const { data } = await api.post(`/drives/${id}/close`);
     return data.data;
   },
+
+  deleteDrive: async (id) => {
+    const { data } = await api.delete(`/drives/${id}`);
+    return data.data;
+  },
 }));

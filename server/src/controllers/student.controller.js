@@ -1,4 +1,5 @@
 import { User } from '../models/User.js';
+import { Drive } from '../models/Drive.js';
 import { withIntegrity } from '../middleware/integrity.js';
 import { success, error, paginated } from '../utils/response.js';
 
@@ -86,7 +87,8 @@ export const updateProfile = [
         const allowedProfileKeys = [
           'prnNumber', 'branch', 'year', 'yearWiseCgpa', 'backlogs',
           'phone', 'skills', 'achievements', 'collegeName', 'collegeAddress',
-          'linkedIn', 'github',
+          'tenthPercentage', 'twelfthPercentage',
+          'linkedIn', 'github', 'projects',
         ];
         for (const key of allowedProfileKeys) {
           if (req.body.profile[key] !== undefined) {
@@ -119,12 +121,25 @@ export async function uploadResume(req, res) {
 
   try {
     const { ipfs } = req.app.locals.services;
-    const { cid, fileHash } = await ipfs.uploadResume(req.file.buffer);
-    await User.findByIdAndUpdate(req.params.id, {
-      'profile.resumeCID': cid,
-      'profile.resumeHash': fileHash,
-    });
-    return success(res, { cid, fileHash });
+    let cid = null;
+    let fileHash = null;
+
+    try {
+      const result = await ipfs.uploadResume(req.file.buffer, req.file.mimetype, req.file.originalname);
+      cid = result.cid;
+      fileHash = result.fileHash;
+    } catch (ipfsErr) {
+      // IPFS/ChainCraft unavailable — compute local hash as fallback
+      const crypto = await import('crypto');
+      fileHash = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+      console.error('IPFS upload failed, using local hash:', ipfsErr.message);
+    }
+
+    const update = { 'profile.resumeHash': fileHash };
+    if (cid) update['profile.resumeCID'] = cid;
+    await User.findByIdAndUpdate(req.params.id, update);
+
+    return success(res, { cid, fileHash, ipfsAvailable: !!cid });
   } catch (err) {
     return error(res, err.message);
   }
@@ -138,5 +153,57 @@ export async function getIntegrity(req, res) {
     return success(res, { integrityHash: user.integrityHash, chain });
   } catch (err) {
     return error(res, err.message);
+  }
+}
+
+export async function skillGapAnalysis(req, res) {
+  try {
+    const { ai } = req.app.locals.services;
+    if (!ai.enabled) return error(res, 'AI service not configured. Set GEMINI_API_KEY.', 503);
+
+    const student = await User.findById(req.params.id).lean();
+    if (!student) return error(res, 'Student not found', 404);
+
+    const p = student.profile || {};
+    const cgpaValues = Object.values(p.yearWiseCgpa || {}).filter(v => v > 0);
+    const avgCgpa = cgpaValues.length ? (cgpaValues.reduce((a, b) => a + b, 0) / cgpaValues.length).toFixed(2) : 0;
+
+    const activeDrives = await Drive.find({
+      collegeId: student.collegeId,
+      status: { $in: ['open', 'in-progress'] },
+    }).select('title skillsRequired eligibility').lean();
+
+    const result = await ai.analyzeSkillGap(
+      { ...p, avgCgpa, name: student.name },
+      activeDrives
+    );
+
+    return success(res, result);
+  } catch (err) {
+    return error(res, `Skill gap analysis failed: ${err.message}`, 500);
+  }
+}
+
+export async function resumeScore(req, res) {
+  try {
+    const { ai } = req.app.locals.services;
+    if (!ai.enabled) return error(res, 'AI service not configured. Set GEMINI_API_KEY.', 503);
+
+    const student = await User.findById(req.params.id).lean();
+    if (!student) return error(res, 'Student not found', 404);
+
+    const p = student.profile || {};
+    const cgpaValues = Object.values(p.yearWiseCgpa || {}).filter(v => v > 0);
+    const avgCgpa = cgpaValues.length ? (cgpaValues.reduce((a, b) => a + b, 0) / cgpaValues.length).toFixed(2) : 0;
+
+    const result = await ai.scoreResume({
+      ...p,
+      avgCgpa,
+      name: student.name,
+    });
+
+    return success(res, result);
+  } catch (err) {
+    return error(res, `Resume scoring failed: ${err.message}`, 500);
   }
 }

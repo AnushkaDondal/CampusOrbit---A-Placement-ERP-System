@@ -41,31 +41,46 @@ export class IntegrityService {
     // Build Merkle tree
     const { root, tree } = await this.cc.createMerkleTree(leaves);
 
-    // Upload Merkle tree to IPFS
-    const treeUpload = await this.cc.uploadJSON({
-      tree,
-      driveId: drive._id.toString(),
-      leaves,
-      createdAt: new Date().toISOString(),
-    });
-    const treeCID = treeUpload.cid;
+    // Upload Merkle tree to IPFS (non-blocking)
+    let treeCID = null;
+    try {
+      const treeUpload = await this.cc.uploadJSON({
+        tree,
+        driveId: drive._id.toString(),
+        leaves,
+        createdAt: new Date().toISOString(),
+      });
+      treeCID = treeUpload.cid;
+    } catch (err) {
+      console.error('Merkle tree IPFS upload failed (non-fatal):', err.message);
+    }
 
-    // Anchor root on-chain
-    const anchorResult = await this.cc.anchorTimestamp(root, senderAddress, {
-      type: 'drive_anchor',
-      driveId: drive._id.toString(),
-      college: drive.collegeId.toString(),
-      recordCount: leaves.length,
-    });
-    const anchorTx = anchorResult.tx_hash;
+    // Anchor root on-chain (non-blocking — wallet may be unfunded)
+    let anchorTx = null;
+    try {
+      const anchorResult = await this.cc.anchorTimestamp(root, senderAddress, {
+        type: 'drive_anchor',
+        driveId: drive._id.toString(),
+        college: drive.collegeId.toString(),
+        recordCount: leaves.length,
+      });
+      anchorTx = anchorResult.tx_hash;
+    } catch (err) {
+      console.error('On-chain anchor failed (non-fatal):', err.message);
+    }
 
-    // Upload audit log to IPFS
-    const auditUpload = await this.cc.uploadJSON({
-      entries: auditEntries,
-      driveId: drive._id.toString(),
-      anchoredAt: new Date().toISOString(),
-    });
-    const auditCID = auditUpload.cid;
+    // Upload audit log to IPFS (non-blocking)
+    let auditCID = null;
+    try {
+      const auditUpload = await this.cc.uploadJSON({
+        entries: auditEntries,
+        driveId: drive._id.toString(),
+        anchoredAt: new Date().toISOString(),
+      });
+      auditCID = auditUpload.cid;
+    } catch (err) {
+      console.error('Audit log IPFS upload failed (non-fatal):', err.message);
+    }
 
     return { merkleRoot: root, treeCID, anchorTx, auditCID, anchoredAt: new Date() };
   }
@@ -84,6 +99,11 @@ export class IntegrityService {
       chainValid: null,
       signatureValid: null,
     };
+
+    // If no stored hash, the record was never hashed (e.g. blockchain service was down at creation)
+    if (!storedHash) {
+      return { ...result, hashValid: null, status: 'NOT_HASHED' };
+    }
 
     // Step 1: Re-hash
     const canonical = canonicalize(currentData);

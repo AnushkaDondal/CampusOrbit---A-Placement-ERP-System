@@ -25,10 +25,12 @@ export class ChainCraftService {
     return this.#call('post', '/crypto/hash', { data, algorithm });
   }
 
-  async hashFile(fileBuffer) {
+  async hashFile(fileBuffer, mimetype = 'application/octet-stream', filename = 'file') {
     try {
-      const { data } = await this.client.post('/crypto/hash/file', fileBuffer, {
-        headers: { 'Content-Type': 'application/octet-stream' },
+      const form = new FormData();
+      form.append('file', new Blob([fileBuffer], { type: mimetype }), filename);
+      const { data } = await this.client.post('/crypto/hash/file', form, {
+        headers: { 'Content-Type': undefined },
       });
       return data;
     } catch (err) {
@@ -90,10 +92,12 @@ export class ChainCraftService {
     return this.#call('post', '/storage/upload/json', { data: jsonData });
   }
 
-  async uploadFile(fileBuffer) {
+  async uploadFile(fileBuffer, mimetype = 'application/octet-stream', filename = 'file') {
     try {
-      const { data } = await this.client.post('/storage/upload/file', fileBuffer, {
-        headers: { 'Content-Type': 'application/octet-stream' },
+      const form = new FormData();
+      form.append('file', new Blob([fileBuffer], { type: mimetype }), filename);
+      const { data } = await this.client.post('/storage/upload/file', form, {
+        headers: { 'Content-Type': undefined },
       });
       return data;
     } catch (err) {

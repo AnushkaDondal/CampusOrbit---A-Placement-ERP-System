@@ -1,0 +1,11 @@
+admin wallet: 0x392905a3Ff5FE6A613FE588f23B228EcA524A512
+Mnemonic Phrase (secret — save offline): green crater dose lamp nest dish arena cabbage nuclear ready animal awful
+
+
+student wallet : 0x1C2c3b1B0e80bCe0dCa848EBe42567AFe911AFed
+Mnemonic Phrase (secret — save offline)
+version boy midnight crime woman oxygen budget roof shuffle diesel dinner orphan
+
+company wallet: 0x4244e9C8111DC278422908bB9B7b44cD0425aa0c
+Mnemonic Phrase (secret — save offline)
+urban scissors quarter grant mistake mixed rain old canvas slot mercy mistake

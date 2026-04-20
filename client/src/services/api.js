@@ -26,7 +26,10 @@ api.interceptors.response.use(
   (response) => response,
   async (err) => {
     const original = err.config;
-    if (err.response?.status === 401 && !original._retry) {
+    const isAuthRoute = original.url?.startsWith('/auth/');
+
+    // Skip token refresh for auth endpoints (login/register) — 401 there means bad credentials
+    if (err.response?.status === 401 && !original._retry && !isAuthRoute) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -58,7 +61,7 @@ api.interceptors.response.use(
     }
 
     const message = err.response?.data?.error || 'Something went wrong';
-    if (err.response?.status !== 401) toast.error(message);
+    if (err.response?.status !== 401 || isAuthRoute) toast.error(message);
     return Promise.reject(err);
   }
 );
